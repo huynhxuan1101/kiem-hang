@@ -10560,21 +10560,23 @@ function recvScan(raw,how){const r=resolve(raw),key=r.code,now=Date.now();
   const freeAll=[...S.boxes.values()].filter(b=>b.virt&&!b.scan2&&b.st==='chua');
   if(/^\d{6,}-\d+$/.test(code)){const pre=code.split('-')[0],same=[...S.boxes.values()].find(x=>x.virt&&x.scan2&&x.scan2.startsWith(pre+'-'));
     if(same){const b=freeAll.find(x=>x.ref===same.ref&&x.vk===same.vk)||freeAll.find(x=>x.ref===same.ref);if(b){b.scan2=code;return recvBox(b,how)}}}
-  if(freeAll.length&&/\d{6,}/.test(code)&&code.length>=8){pendingCode=code;beep('bad');say('Mã không có trong file. Gõ số đơn trên tem');
-    const cs=zConts(),free=new Map(),refs=new Map();for(const b of freeAll){free.set(b.cust,(free.get(b.cust)||0)+1);refs.set(b.ref,(refs.get(b.ref)||0)+1)}
-    showDlg(`<h3>Mã ${esc(code)} không có trong file</h3><p>Kiện này không có mã trong file Excel (giường 家配, cửa…). Xem <b>số đơn in trên tem</b> rồi gõ vài số cuối:</p>
+  if(freeAll.length&&/\d{6,}/.test(code)&&code.length>=8){pendingCode=code;beep('dup');say('Chọn đơn trên tem');
+    const free=new Map(),refs=new Map(),rk=new Map();for(const b of freeAll){free.set(b.cust,(free.get(b.cust)||0)+1);refs.set(b.ref,(refs.get(b.ref)||0)+1);const k=String(b.vk).startsWith('jp')?0:String(b.vk).startsWith('nc')?1:b.vk==='ol'?2:3;rk.set(b.ref,Math.min(rk.has(b.ref)?rk.get(b.ref):9,(/遗|\(Không rõ/.test(b.ref+b.cust)?4:k)))}
+    const la=S.kv.lastAssign,cp=(a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return i};
+    const guess=la&&refs.has(la.ref)&&cp(la.code,code)>=Math.max(6,code.length-8)?la.ref:'';
+    showDlg(`<div class="fb warn" style="margin:0 0 10px">Kiện chưa có mã trong file: chọn đơn trên tem<small>Mã quét: ${esc(code)} (giường 家配, cửa… file Excel không ghi mã từng thùng)</small></div><p>Gõ vài số cuối của <b>số đơn in trên tem</b>, hoặc bấm chọn bên dưới:</p>
     <input type="text" id="rref" inputmode="text" autocapitalize="characters" placeholder="VD: 28019" autocomplete="off"><div id="rrefs"></div>
     <details style="margin-top:10px"><summary class="mute">Hoặc chọn theo khách</summary>${[...free].sort((a,b)=>zinfo(a[0]).n-zinfo(b[0]).n).map(([c,n])=>{const z=zinfo(c);return`<button class="zr card" data-rassign="${esc(c)}"><span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span><b>${esc(z.nm)}</b><br><span class="mute">còn ${n} kiện không mã chưa nhận</span></span></button>`}).join('')}</details>
-    <div class="acts"><button data-close>Để riêng, không chọn</button></div>`);
-    const ri=$('#rref'),out=$('#rrefs');const list=()=>{const v=ri.value.toUpperCase().replace(/\s/g,'');const m=[...refs].filter(([r])=>!v||r.includes(v)).slice(0,12);
-      out.innerHTML=m.map(([r,n])=>{const o=S.orders.get(r)||{},z=zinfo(o.cust);return`<button class="zr card" data-rassignref="${esc(r)}"><span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span><b>${esc(r)}</b><br><span class="mute">${esc(z.nm)} · ${esc(o.room||'')} · còn ${n} kiện</span></span></button>`}).join('')||'<p class="mute">Không có đơn nào khớp.</p>'};
-    ri.oninput=list;list();addRunk(code,'');rerender();return}
+    <div class="acts"><button data-act="runk">Để riêng, không chọn</button></div>`);
+    const ri=$('#rref'),out=$('#rrefs');const list=()=>{const v=ri.value.toUpperCase().replace(/\s/g,'');const m=[...refs].filter(([r])=>!v||r.includes(v)).sort((a,b)=>((b[0]===guess)-(a[0]===guess))||(rk.get(a[0])-rk.get(b[0]))||a[0].localeCompare(b[0])).slice(0,12);
+      out.innerHTML=m.map(([r,n])=>{const o=S.orders.get(r)||{},z=zinfo(o.cust);return`<button class="zr card" data-rassignref="${esc(r)}"><span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span>${r===guess?'<b style="color:var(--ok)">Có thể cùng đơn kiện vừa rồi</b><br>':''}<b>${esc(r)}</b><br><span class="mute">${esc(z.nm)} · ${esc(o.room||'')} · còn ${n} kiện</span></span></button>`}).join('')||'<p class="mute">Không có đơn nào khớp.</p>'};
+    ri.oninput=list;list();return}
   addRunk(code,'');feedback('bad big','MÃ KHÔNG CÓ TRONG DANH SÁCH',`${code} · Để riêng ra khu chờ, kiểm tra sau.`);beep(false);say('Mã không có trong danh sách. Để riêng');rerender()}
 function recvAssign(c,ref){const all=[...S.boxes.values()].filter(b=>(ref?b.ref===ref:b.cust===c)&&b.virt&&!b.scan2&&b.st==='chua');if(!all.length)return;const pre=pendingCode.split('-')[0];
   const rs=new Set(all.map(b=>b.ref)),same=/-\d+$/.test(pendingCode)&&[...S.boxes.values()].find(x=>rs.has(x.ref)&&x.scan2&&x.scan2.startsWith(pre+'-'));
   const used=new Set([...S.boxes.values()].filter(x=>rs.has(x.ref)&&x.virt&&x.scan2).map(x=>x.ref+'|'+x.vk));
   const b=(same&&all.find(x=>x.ref===same.ref&&x.vk===same.vk))||all.find(x=>!used.has(x.ref+'|'+x.vk))||all[0];
-  b.scan2=pendingCode;const l=(S.kv.runk||[]).filter(u=>u.raw!==pendingCode);kvSet('runk',l);recvBox(b,'tay')}
+  b.scan2=pendingCode;kvSet('lastAssign',{code:pendingCode,ref:b.ref});const l=(S.kv.runk||[]).filter(u=>u.raw!==pendingCode);kvSet('runk',l);recvBox(b,'tay')}
 function addRunk(raw,hint){const l=(S.kv.runk||[]).slice();if(!l.some(u=>u.raw===raw))l.push({raw,t:Date.now(),hint,cont:[...zConts()].join(',')});kvSet('runk',l);dirty()}
 function recvBox(b,how){const z=zinfo(b.cust);
   if(b.st==='xuat'){feedback('warn big','Kiện này ĐÃ XUẤT rồi',`Phiếu ${b.slip} · ${b.cust}`);beep(false);say('Kiện đã xuất rồi');return}
@@ -10591,7 +10593,7 @@ function renderRecv(){
   V.innerHTML=`<h2>Nhận cont</h2>${contChips()}${scanHTML()}<div id="dyn">${recvDyn()}</div>`;wireScan();updCamUI();
 }
 const togBtns=()=>[['speak','Đọc to',S.kv.speak!==false],['zshow','Số khu & màu',zOn()],['snd','Âm báo',S.kv.snd!==false],['vib','Rung',S.kv.vib!==false]].map(([k,l,on])=>`<button data-act="${k}" class="${on?'dark':''}">${l}: ${on?'BẬT':'TẮT'}</button>`).join('');
-function recvDyn(){const rc=rCusts(),tot=rc.reduce((a,x)=>a+x.tot,0),got=rc.reduce((a,x)=>a+x.got,0),unk=S.kv.runk||[];
+function recvDyn(){const rc=rCusts(),tot=rc.reduce((a,x)=>a+x.tot,0),got=rc.reduce((a,x)=>a+x.got,0),asg=new Set([...S.boxes.values()].filter(b=>b.scan2).map(b=>b.scan2)),unk=(S.kv.runk||[]).filter(u=>!asg.has(u.raw));
   return`<div class="stat"><div><b style="color:var(--ok)">${got}</b><span>Đã nhận / ${tot}</span></div><div><b>${tot-got}</b><span>Chưa nhận</span></div><div><b style="color:${unk.length?'var(--bad)':'inherit'}">${unk.length}</b><span>Mã lạ</span></div></div>
   <div class="ctl">${togBtns()}</div><button data-act="rxls" style="width:100%;margin-top:8px">Tải Excel nhận cont</button>
   <h3>Các khu (bấm để đổi số khu, màu, tên đọc)</h3><button data-act="renum">Đánh số lại khu 1, 2, 3… cho cont đang chọn</button>
@@ -10601,7 +10603,7 @@ function recvDyn(){const rc=rCusts(),tot=rc.reduce((a,x)=>a+x.tot,0),got=rc.redu
 function recvWB(){const wb=XLSX.utils.book_new(),rc=rCusts(),cs=zConts();
   XLSX.utils.book_append_sheet(wb,sheet([['Cont: '+[...cs].join(', '),'Lúc '+fmt(Date.now())],[],['Khu','Khách','Tên gọi','Phải nhận','Đã nhận','Còn thiếu'],...rc.map(x=>{const z=zinfo(x.c);return[z.n,x.c,z.nm,x.tot,x.got,x.tot-x.got]})],[6,40,18,10,9,10]),'Tổng hợp nhận');
   XLSX.utils.book_append_sheet(wb,sheet([['Khu','Khách','Mã thùng','Mã đơn','Phòng','Kiện số','Tên hàng','Cont'],...rc.flatMap(x=>x.miss.map(b=>[zinfo(x.c).n,x.c,b.code||'(không mã)',b.ref,b.room,b.pkg,b.name,b.cont]))],[6,40,22,26,30,7,28,13]),'Kiện chưa nhận');
-  XLSX.utils.book_append_sheet(wb,sheet([['Mã quét','Giờ','Gợi ý khách'],...(S.kv.runk||[]).map(u=>[u.raw,fmt(u.t),u.hint||''])],[30,17,40]),'Mã lạ');
+  XLSX.utils.book_append_sheet(wb,sheet([['Mã quét','Giờ','Gợi ý khách'],...(S.kv.runk||[]).filter(u=>![...S.boxes.values()].some(b=>b.scan2===u.raw)).map(u=>[u.raw,fmt(u.t),u.hint||''])],[30,17,40]),'Mã lạ');
   XLSX.utils.book_append_sheet(wb,sheet([['Khu','Khách','Mã thùng','Mã đơn','Kiện số','Tên hàng','Trạng thái','Giờ nhận','Cont','Số lần quét trùng'],...[...S.boxes.values()].filter(b=>cs.has(b.cont)).sort((a,b)=>zinfo(a.cust).n-zinfo(b.cust).n).map(b=>[zinfo(b.cust).n,b.cust,b.code||b.scan2||'(không mã)',b.ref,b.pkg,b.name,ST[b.st],fmt(b.rt),b.cont,dupN(b)||''])],[6,40,22,26,7,28,10,17,13]),'Chi tiết');return wb}
 
 /* ================= Kiểm khu ================= */
@@ -10771,6 +10773,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   switch(d.act){
     case'back':stopCam();cur=null;render();break;
     case'renum':{const m=Object.assign({},S.kv.zmap);rCusts().map(x=>x.c).sort((a,b)=>a.localeCompare(b,'vi')).forEach((c,i)=>{m[c]=Object.assign({},m[c],{n:i+1,color:PAL[i%PAL.length]})});kvSet('zmap',m);dirty();render();toast('Đã đánh số lại. Nhớ dán số khu mới.');break}
+    case'runk':closeDlg();addRunk(pendingCode,'');feedback('bad big','Đã để riêng: mã lạ',pendingCode+' · kiểm tra sau.');rerender();break;
     case'tozone':stopCam();tab='zone';zcur=null;zsum=false;render();scrollTo(0,0);break;
     case'torecv':stopCam();tab='recv';render();break;
     case'rxls':saveFile(`NhanCont_${stamp()}.xlsx`,xlsxBlob(recvWB()));break;
