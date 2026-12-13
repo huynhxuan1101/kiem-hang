@@ -10441,9 +10441,9 @@ function custDyn(){
 let fbSt=null;let fbHTML='Sẵn sàng. Bật camera, chụp ảnh mã hoặc gõ mã.',fbCls='';
 function feedback(cls,msg,sub){fbCls=cls;fbHTML=esc(msg)+(sub?`<small>${esc(sub)}</small>`:'');const f=$('#fb');fbSt=null;if(f){f.style.background='';f.style.color='';f.className='fb '+cls;f.innerHTML=fbHTML;f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}}
 let ac;
-function beep(k){if(k===true)k='ok';if(k===false)k='bad';try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;const tone=(f,s,d)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(ac.destination);o.start(t+s);o.stop(t+s+d)};
+function beep(k){if(k===true)k='ok';if(k===false)k='bad';if(S.kv.snd!==false)try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;const tone=(f,s,d)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(ac.destination);o.start(t+s);o.stop(t+s+d)};
   if(k==='ok')tone(1400,0,.12);else if(k==='dup'){tone(880,0,.08);tone(880,.14,.08)}else{tone(320,0,.25);tone(240,.3,.35)}}catch(e){}
-  try{navigator.vibrate&&navigator.vibrate(k==='ok'?60:k==='dup'?[50,60,50]:[300,100,300])}catch(e){}}
+  if(S.kv.vib!==false)try{navigator.vibrate&&navigator.vibrate(k==='ok'?60:k==='dup'?[50,60,50]:[300,100,300])}catch(e){}}
 function addDup(b,ctx){b.dups=(b.dups||[]).concat({t:Date.now(),ctx}).slice(-20);saveBox(b)}
 const dupN=b=>(b.dups||[]).length;
 
@@ -10578,9 +10578,10 @@ function renderRecv(){
   if(!fbHTML){fbHTML='Quét từng kiện khi bốc xuống cont: máy hiện số khu, màu và đọc to tên khách.';fbCls=''}
   V.innerHTML=`<h2>Nhận cont</h2>${contChips()}${scanHTML()}<div id="dyn">${recvDyn()}</div>`;wireScan();updCamUI();
 }
+const togBtns=()=>[['speak','Đọc to',S.kv.speak!==false],['zshow','Số khu & màu',zOn()],['snd','Âm báo',S.kv.snd!==false],['vib','Rung',S.kv.vib!==false]].map(([k,l,on])=>`<button data-act="${k}" class="${on?'dark':''}">${l}: ${on?'BẬT':'TẮT'}</button>`).join('');
 function recvDyn(){const rc=rCusts(),tot=rc.reduce((a,x)=>a+x.tot,0),got=rc.reduce((a,x)=>a+x.got,0),unk=S.kv.runk||[];
   return`<div class="stat"><div><b style="color:var(--ok)">${got}</b><span>Đã nhận / ${tot}</span></div><div><b>${tot-got}</b><span>Chưa nhận</span></div><div><b style="color:${unk.length?'var(--bad)':'inherit'}">${unk.length}</b><span>Mã lạ</span></div></div>
-  <div class="row"><button class="grow" data-act="speak">${S.kv.speak===false?'Đọc to: TẮT':'Đọc to: BẬT'}</button><button class="grow" data-act="zshow">${zOn()?'Số khu & màu: BẬT':'Số khu & màu: TẮT'}</button></div><button data-act="rxls" style="width:100%;margin-top:8px">Tải Excel nhận cont</button>
+  <div class="ctl">${togBtns()}</div><button data-act="rxls" style="width:100%;margin-top:8px">Tải Excel nhận cont</button>
   <h3>Các khu (bấm để đổi số khu, màu, tên đọc)</h3><button data-act="renum">Đánh số lại khu 1, 2, 3… cho cont đang chọn</button>
   ${rc.map(x=>{const z=zinfo(x.c),p=Math.round(x.got/x.tot*100);return`<button class="zr card" data-zedit="${esc(x.c)}"><span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span class="grow" style="flex:1"><b>${esc(z.nm)}</b> <span class="mute">${esc(x.c)}</span><br><span class="mute">Đã nhận <b style="color:var(--ink)">${x.got}/${x.tot}</b>${x.got===x.tot?' · <b style="color:var(--ok)">ĐỦ</b>':''}</span><span class="bar" style="display:block"><i style="width:${p}%"></i></span></span></button>`}).join('')}
   ${unk.length?`<h3 style="color:var(--bad)">Mã lạ (${unk.length})</h3>${unk.slice().reverse().map(u=>`<div class="err"><code>${esc(u.raw)}</code> · ${esc(fmt(u.t).slice(11))}${u.hint?' · có thể của '+esc(u.hint):''}</div>`).join('')}`:''}
@@ -10714,6 +10715,7 @@ function renderData(){const conts=S.kv.conts||{};const all=[...S.boxes.values()]
   V.innerHTML=`<h2>Dữ liệu</h2>
   <div class="card"><h3 style="margin-top:0">Nạp file Excel container</h3><p class="mute">File 发货清单 Oppein. Nạp lại cùng file không làm mất trạng thái đã quét.</p><label class="btn pri">Chọn file Excel<input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import multiple></label></div>
   ${Object.keys(conts).map(c=>{const b=all.filter(x=>x.cont===c),ch=b.filter(x=>x.st==='chua').length;return`<div class="card"><div class="row"><b class="grow">Cont ${esc(c)}</b><span class="mute">nạp ${esc(fmt(conts[c].at))}</span></div><div class="mute">${b.length} thùng · chưa nhận ${ch} · trong kho ${b.filter(x=>x.st==='nhan').length} · đã xuất ${b.filter(x=>x.st==='xuat').length}</div>${ch?`<button style="margin-top:8px" data-recv="${esc(c)}">Đánh dấu cả cont đã nhận vào kho</button>`:''}<p class="mute" style="margin-bottom:0">Chế độ quét nhận cont: sẽ làm ở bước sau.</p></div>`}).join('')}
+  <div class="card"><h3 style="margin-top:0">Âm thanh</h3><div class="ctl">${togBtns()}</div></div>
   <div class="card"><h3 style="margin-top:0">File tổng</h3><p class="mute">Trạng thái từng thùng (chưa nhận / đã nhận / đã xuất), tồn kho theo khách, danh sách phiếu.</p><button class="pri" data-act="master" ${all.length?'':'disabled'}>Tải file tổng (.xlsx)</button></div>
   <div class="card"><h3 style="margin-top:0">Sao lưu</h3><p class="mute">Dữ liệu chỉ nằm trong trình duyệt của máy này. Sao lưu cuối mỗi ngày. Nút "Sao lưu lên Drive" mở bảng chia sẻ của điện thoại: chọn Drive (hoặc Zalo) là xong. File .json dùng để khôi phục hoặc chuyển sang máy khác.<br>Lần sao lưu gần nhất: <b>${S.kv.lastBackup?esc(fmt(S.kv.lastBackup)):'chưa có'}</b>${S.kv.dirty?' · <span style="color:var(--bad)">có thay đổi chưa sao lưu</span>':''}</p>
   <div class="row"><button class="pri" data-act="backupShare" ${all.length?'':'disabled'}>Sao lưu lên Drive</button><button data-act="backup" ${all.length?'':'disabled'}>Tải file sao lưu về máy</button><label class="btn">Khôi phục từ file<input type="file" accept=".json,application/json" id="rest"></label></div></div>
@@ -10760,6 +10762,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     case'torecv':stopCam();tab='recv';render();break;
     case'rxls':saveFile(`NhanCont_${stamp()}.xlsx`,xlsxBlob(recvWB()));break;
     case'zshow':kvSet('zshow',!zOn());fbHTML='';fbCls='';fbSt=null;render();break;
+    case'snd':kvSet('snd',S.kv.snd===false);if(tab==='recv')rerender();else render();break;
+    case'vib':kvSet('vib',S.kv.vib===false);if(tab==='recv')rerender();else render();break;
     case'speak':kvSet('speak',S.kv.speak===false);render();break;
     case'zback':stopCam();zcur=null;zsum=false;render();scrollTo(0,0);break;
     case'zdone':stopCam();zcur=null;zsum=true;render();scrollTo(0,0);break;
