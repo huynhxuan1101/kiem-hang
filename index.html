@@ -10555,20 +10555,32 @@ function recvScan(raw,how){const r=resolve(raw),key=r.code,now=Date.now();
   if(how==='quet'&&recent.has(key)&&now-recent.get(key)<2500)return;recent.set(key,now);
   if(r.box)return recvBox(r.box,how);
   const code=r.code,sU=norm(raw).toUpperCase(),refHit=[...S.orders.keys()].find(k=>k.length>=10&&sU.includes(k));
-  if(refHit){const c=S.orders.get(refHit).cust;const cs=zConts();const b=[...S.boxes.values()].find(x=>x.ref===refHit&&x.virt&&!x.scan2&&x.st==='chua'&&cs.has(x.cont));if(b){b.scan2=code;return recvBox(b,how)}}
+  if(refHit){const c=S.orders.get(refHit).cust;const cs=zConts();const b=[...S.boxes.values()].find(x=>x.ref===refHit&&x.virt&&!x.scan2&&x.st==='chua');if(b){b.scan2=code;return recvBox(b,how)}}
   if(/^\d{6,}-\d+$/.test(code)){const kn=PREF().get(code.split('-')[0]);if(kn){addRunk(code,kn.cust);showZone(kn.cust,`Mã lạ ${code}, cùng nhóm với đơn ${kn.ref}. Kiểm tra lại!`);say('Mã lạ. Có thể của '+sayName(kn.cust));return}}
-  const cs=zConts(),free=new Map();for(const b of S.boxes.values())if(b.virt&&!b.scan2&&b.st==='chua'&&cs.has(b.cont))free.set(b.cust,(free.get(b.cust)||0)+1);
-  if(free.size&&/\d{6,}/.test(code)&&code.length>=8){pendingCode=code;beep(false);say('Mã không có trong danh sách. Chọn khách');
-    showDlg(`<h3>Mã ${esc(code)} không có trong danh sách</h3><p>Có thể là kiện không có mã trong file (giường 家配 hoặc file chỉ ghi số kiện). Xem tem trên thùng rồi chọn khách:</p>${[...free].sort((a,b)=>zinfo(a[0]).n-zinfo(b[0]).n).map(([c,n])=>{const z=zinfo(c);return`<button class="zr card" data-rassign="${esc(c)}"><span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span><b>${esc(z.nm)}</b><br><span class="mute">còn ${n} kiện không mã chưa nhận</span></span></button>`}).join('')}<div class="acts"><button data-close>Để riêng, không chọn</button></div>`);addRunk(code,'');rerender();return}
+  const freeAll=[...S.boxes.values()].filter(b=>b.virt&&!b.scan2&&b.st==='chua');
+  if(/^\d{6,}-\d+$/.test(code)){const pre=code.split('-')[0],same=[...S.boxes.values()].find(x=>x.virt&&x.scan2&&x.scan2.startsWith(pre+'-'));
+    if(same){const b=freeAll.find(x=>x.ref===same.ref&&x.vk===same.vk)||freeAll.find(x=>x.ref===same.ref);if(b){b.scan2=code;return recvBox(b,how)}}}
+  if(freeAll.length&&/\d{6,}/.test(code)&&code.length>=8){pendingCode=code;beep('bad');say('Mã không có trong file. Gõ số đơn trên tem');
+    const cs=zConts(),free=new Map(),refs=new Map();for(const b of freeAll){free.set(b.cust,(free.get(b.cust)||0)+1);refs.set(b.ref,(refs.get(b.ref)||0)+1)}
+    showDlg(`<h3>Mã ${esc(code)} không có trong file</h3><p>Kiện này không có mã trong file Excel (giường 家配, cửa…). Xem <b>số đơn in trên tem</b> rồi gõ vài số cuối:</p>
+    <input type="text" id="rref" inputmode="text" autocapitalize="characters" placeholder="VD: 28019" autocomplete="off"><div id="rrefs"></div>
+    <details style="margin-top:10px"><summary class="mute">Hoặc chọn theo khách</summary>${[...free].sort((a,b)=>zinfo(a[0]).n-zinfo(b[0]).n).map(([c,n])=>{const z=zinfo(c);return`<button class="zr card" data-rassign="${esc(c)}"><span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span><b>${esc(z.nm)}</b><br><span class="mute">còn ${n} kiện không mã chưa nhận</span></span></button>`}).join('')}</details>
+    <div class="acts"><button data-close>Để riêng, không chọn</button></div>`);
+    const ri=$('#rref'),out=$('#rrefs');const list=()=>{const v=ri.value.toUpperCase().replace(/\s/g,'');const m=[...refs].filter(([r])=>!v||r.includes(v)).slice(0,12);
+      out.innerHTML=m.map(([r,n])=>{const o=S.orders.get(r)||{},z=zinfo(o.cust);return`<button class="zr card" data-rassignref="${esc(r)}"><span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span><b>${esc(r)}</b><br><span class="mute">${esc(z.nm)} · ${esc(o.room||'')} · còn ${n} kiện</span></span></button>`}).join('')||'<p class="mute">Không có đơn nào khớp.</p>'};
+    ri.oninput=list;list();addRunk(code,'');rerender();return}
   addRunk(code,'');feedback('bad big','MÃ KHÔNG CÓ TRONG DANH SÁCH',`${code} · Để riêng ra khu chờ, kiểm tra sau.`);beep(false);say('Mã không có trong danh sách. Để riêng');rerender()}
-function recvAssign(c){const cs=zConts();const all=[...S.boxes.values()].filter(b=>b.cust===c&&b.virt&&!b.scan2&&b.st==='chua'&&cs.has(b.cont));const pre=pendingCode.split('-')[0];
-  const same=[...S.boxes.values()].find(x=>x.cust===c&&x.scan2&&x.scan2.startsWith(pre+'-'));const b=(same&&all.find(x=>x.ref===same.ref&&x.vk===same.vk))||all[0];if(!b)return;
+function recvAssign(c,ref){const all=[...S.boxes.values()].filter(b=>(ref?b.ref===ref:b.cust===c)&&b.virt&&!b.scan2&&b.st==='chua');if(!all.length)return;const pre=pendingCode.split('-')[0];
+  const rs=new Set(all.map(b=>b.ref)),same=/-\d+$/.test(pendingCode)&&[...S.boxes.values()].find(x=>rs.has(x.ref)&&x.scan2&&x.scan2.startsWith(pre+'-'));
+  const used=new Set([...S.boxes.values()].filter(x=>rs.has(x.ref)&&x.virt&&x.scan2).map(x=>x.ref+'|'+x.vk));
+  const b=(same&&all.find(x=>x.ref===same.ref&&x.vk===same.vk))||all.find(x=>!used.has(x.ref+'|'+x.vk))||all[0];
   b.scan2=pendingCode;const l=(S.kv.runk||[]).filter(u=>u.raw!==pendingCode);kvSet('runk',l);recvBox(b,'tay')}
 function addRunk(raw,hint){const l=(S.kv.runk||[]).slice();if(!l.some(u=>u.raw===raw))l.push({raw,t:Date.now(),hint,cont:[...zConts()].join(',')});kvSet('runk',l);dirty()}
 function recvBox(b,how){const z=zinfo(b.cust);
   if(b.st==='xuat'){feedback('warn big','Kiện này ĐÃ XUẤT rồi',`Phiếu ${b.slip} · ${b.cust}`);beep(false);say('Kiện đã xuất rồi');return}
   const cs=zConts(),other=!cs.has(b.cont);
   if(b.st==='nhan'){addDup(b,'Nhận cont');showZone(b.cust,`ĐÃ NHẬN RỒI lúc ${fmt(b.rt||b.zt).slice(11)} · trùng ${dupN(b)} lần · kiện ${b.pkg} · ${short(b.code||b.scan2)}`);beep('dup');rerender();say(sayName(b.cust));return}
+  if(other){cs.add(b.cont);kvSet('zconts',[...cs]);toast('Đã bật thêm cont '+b.cont,3000);setTimeout(render,50)}
   b.st='nhan';b.rt=Date.now();b.rhow=how;lastId=b.id;saveBox(b);
   const x=rCusts().find(q=>q.c===b.cust);
   showZone(b.cust,`Kiện ${b.pkg} · ${short(b.code||b.scan2)} · đã nhận ${x?x.got:'?'}/${x?x.tot:'?'}${other?' · cont '+b.cont:''}`);beep(true);say(sayName(b.cust));rerender()}
@@ -10744,6 +10756,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(d.unship){unship(S.boxes.get(d.unship));closeDlg();lastId=null;feedback('warn','Đã bỏ thùng khỏi phiếu');rerender();return}
   if(d.zedit)return zEditDlg(d.zedit);
   if(d.zsave){const m=Object.assign({},S.kv.zmap);const n=parseInt($('#zn').value)||m[d.zsave].n;m[d.zsave]={n,color:$('#zc').value||m[d.zsave].color,nm:$('#znm').value.trim()||shortName(d.zsave)};kvSet('zmap',m);dirty();closeDlg();render();return}
+  if(d.rassignref){const r=d.rassignref;closeDlg();recvAssign(null,r);return}
   if(d.rassign){const c=d.rassign;closeDlg();recvAssign(c);return}
   if(d.zone){zcur=d.zone;zsum=false;fbHTML=zl(d.zone)+': quét từng kiện đang nằm trong khu.';fbCls='';render();scrollTo(0,0);return}
   if(d.zcont){const cs=zConts();cs.has(d.zcont)?cs.delete(d.zcont):cs.add(d.zcont);kvSet('zconts',[...cs]);render();return}
