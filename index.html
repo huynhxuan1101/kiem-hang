@@ -10379,8 +10379,8 @@ function setTabs(){document.querySelectorAll('nav.tabs button').forEach(b=>b.set
 function backupBanner(){const d=S.kv.dirty,el=$('#bk');
   if(!d||!S.boxes.size){el.innerHTML='';return}
   const old=dayKey(d)<dayKey(Date.now()),late=new Date().getHours()>=16;
-  if(old)el.innerHTML=`<div class="banner red"><span class="grow">Dữ liệu từ ${esc(fmt(d).slice(0,10))} chưa được sao lưu.</span><button class="dark" data-act="backup">Sao lưu ngay</button></div>`;
-  else if(late)el.innerHTML=`<div class="banner amber"><span class="grow">Cuối ngày rồi, nhớ sao lưu dữ liệu hôm nay.</span><button data-act="backup">Sao lưu</button></div>`;
+  if(old)el.innerHTML=`<div class="banner red"><span class="grow">Dữ liệu từ ${esc(fmt(d).slice(0,10))} chưa được sao lưu.</span><button class="dark" data-act="backupShare">Sao lưu lên Drive</button></div>`;
+  else if(late)el.innerHTML=`<div class="banner amber"><span class="grow">Cuối ngày rồi, nhớ sao lưu dữ liệu hôm nay.</span><button data-act="backupShare">Sao lưu lên Drive</button></div>`;
   else el.innerHTML=''}
 
 function render(){setTabs();backupBanner();
@@ -10435,14 +10435,17 @@ function custDyn(){
     return`<div class="ord"><span><b>${esc(ref)}</b> · ${esc(o.room||'')}${o.cat?` · ${esc(o.cat)}`:''}</span><span>${d}/${list.length}</span></div>`+vis.map(b=>{
       const inHere=slip&&b.slip===slip.id,cls=['box','card',inHere?'here':b.st==='xuat'?'gone':'',b.virt?'virt':'',b.id===lastId?'last':''].join(' ');
       const code=b.virt?(b.scan2?`Mã quét: <b>${esc(b.scan2)}</b>`:'<i>Không có mã: quét mã lạ hoặc bấm tay</i>'):`${esc(b.code.slice(0,-6))}<b>${esc(short(b.code))}</b>`;
-      const s=inHere?'✓ Phiếu này':b.st==='xuat'?esc(b.slip||'Đã xuất'):ST[b.st];
+      const s=(dupN(b)?`<span style="color:var(--warn)">trùng ×${dupN(b)}</span><br>`:'')+(inHere?'✓ Phiếu này':b.st==='xuat'?esc(b.slip||'Đã xuất'):ST[b.st]);
       return`<button class="${cls}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span style="display:block">${esc(b.name)}</span><span class="c">${code}</span></span><span class="s">${s}</span></button>`}).join('')}).join('')}`}
 
 let fbSt=null;let fbHTML='Sẵn sàng. Bật camera, chụp ảnh mã hoặc gõ mã.',fbCls='';
 function feedback(cls,msg,sub){fbCls=cls;fbHTML=esc(msg)+(sub?`<small>${esc(sub)}</small>`:'');const f=$('#fb');fbSt=null;if(f){f.style.background='';f.style.color='';f.className='fb '+cls;f.innerHTML=fbHTML;f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}}
 let ac;
-function beep(ok){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;const tone=(f,s,d)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(ac.destination);o.start(t+s);o.stop(t+s+d)};if(ok)tone(1400,0,.12);else{tone(320,0,.25);tone(240,.3,.35)}}catch(e){}
-  try{navigator.vibrate&&navigator.vibrate(ok?60:[220,90,220])}catch(e){}}
+function beep(k){if(k===true)k='ok';if(k===false)k='bad';try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;const tone=(f,s,d)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(ac.destination);o.start(t+s);o.stop(t+s+d)};
+  if(k==='ok')tone(1400,0,.12);else if(k==='dup'){tone(880,0,.08);tone(880,.14,.08)}else{tone(320,0,.25);tone(240,.3,.35)}}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate(k==='ok'?60:k==='dup'?[50,60,50]:[300,100,300])}catch(e){}}
+function addDup(b,ctx){b.dups=(b.dups||[]).concat({t:Date.now(),ctx}).slice(-20);saveBox(b)}
+const dupN=b=>(b.dups||[]).length;
 
 function wireScan(){
   const f=$('#fb');if(f){f.className='fb '+fbCls;if(fbSt){f.style.background=fbSt.bg;f.style.color=fbSt.c}}
@@ -10495,7 +10498,7 @@ function handleScan(raw,how){
 function err(slip,raw,msg){slip.errs.push({t:Date.now(),raw:String(raw).slice(0,120),msg});saveSlip(slip);feedback('bad','SAI: '+msg,'Không tính vào phiếu. Kiểm tra lại thùng.');beep(false);rerender()}
 function pickBox(b,how,raw){if(tab==='zone')return zoneBox(b,how,raw);if(tab==='recv')return recvBox(b,how);const slip=openSlipOf(cur);if(!slip||!b)return;
   if(b.cust!==cur)return err(slip,raw||b.code,`Thùng của KHÁCH KHÁC: ${b.cust} · đơn ${b.ref} · kiện ${b.pkg}`);
-  if(b.st==='xuat'&&b.slip===slip.id){feedback('warn',`Đã quét rồi: kiện ${b.pkg} · ${short(b.code||b.scan2)}`,'Thùng này đã có trong phiếu, không tính lại.');beep(false);return}
+  if(b.st==='xuat'&&b.slip===slip.id){feedback('warn',`Đã quét rồi: kiện ${b.pkg} · ${short(b.code||b.scan2)}`,`Thùng này đã có trong phiếu, không tính lại. Lần trùng thứ ${dupN(b)+1}.`);addDup(b,'Xuất '+slip.id);beep('dup');rerender();return}
   if(b.st==='xuat')return err(slip,raw||b.code,`Thùng đã xuất trước đó ở phiếu ${b.slip} (${fmt(b.t)})`);
   doShip(b,slip,how);const bx=boxesOf(cur),left=bx.filter(x=>x.st!=='xuat').length;
   feedback('ok',left?`ĐÚNG: kiện ${b.pkg} · ${b.name}`:'ĐỦ HÀNG! Đã quét hết thùng của khách',`Đơn ${b.ref} · ${short(b.code||b.scan2)} · còn thiếu ${left} thùng`);beep(true)}
@@ -10565,7 +10568,7 @@ function addRunk(raw,hint){const l=(S.kv.runk||[]).slice();if(!l.some(u=>u.raw==
 function recvBox(b,how){const z=zinfo(b.cust);
   if(b.st==='xuat'){feedback('warn big','Kiện này ĐÃ XUẤT rồi',`Phiếu ${b.slip} · ${b.cust}`);beep(false);say('Kiện đã xuất rồi');return}
   const cs=zConts(),other=!cs.has(b.cont);
-  if(b.st==='nhan'){showZone(b.cust,`Đã nhận rồi lúc ${fmt(b.rt||b.zt).slice(11)} · kiện ${b.pkg} · ${short(b.code||b.scan2)}`);beep(true);say(sayName(b.cust));return}
+  if(b.st==='nhan'){addDup(b,'Nhận cont');showZone(b.cust,`ĐÃ NHẬN RỒI lúc ${fmt(b.rt||b.zt).slice(11)} · trùng ${dupN(b)} lần · kiện ${b.pkg} · ${short(b.code||b.scan2)}`);beep('dup');rerender();say(sayName(b.cust));return}
   b.st='nhan';b.rt=Date.now();b.rhow=how;lastId=b.id;saveBox(b);
   const x=rCusts().find(q=>q.c===b.cust);
   showZone(b.cust,`Kiện ${b.pkg} · ${short(b.code||b.scan2)} · đã nhận ${x?x.got:'?'}/${x?x.tot:'?'}${other?' · cont '+b.cont:''}`);beep(true);say(sayName(b.cust));rerender()}
@@ -10586,7 +10589,7 @@ function recvWB(){const wb=XLSX.utils.book_new(),rc=rCusts(),cs=zConts();
   XLSX.utils.book_append_sheet(wb,sheet([['Cont: '+[...cs].join(', '),'Lúc '+fmt(Date.now())],[],['Khu','Khách','Tên gọi','Phải nhận','Đã nhận','Còn thiếu'],...rc.map(x=>{const z=zinfo(x.c);return[z.n,x.c,z.nm,x.tot,x.got,x.tot-x.got]})],[6,40,18,10,9,10]),'Tổng hợp nhận');
   XLSX.utils.book_append_sheet(wb,sheet([['Khu','Khách','Mã thùng','Mã đơn','Phòng','Kiện số','Tên hàng','Cont'],...rc.flatMap(x=>x.miss.map(b=>[zinfo(x.c).n,x.c,b.code||'(không mã)',b.ref,b.room,b.pkg,b.name,b.cont]))],[6,40,22,26,30,7,28,13]),'Kiện chưa nhận');
   XLSX.utils.book_append_sheet(wb,sheet([['Mã quét','Giờ','Gợi ý khách'],...(S.kv.runk||[]).map(u=>[u.raw,fmt(u.t),u.hint||''])],[30,17,40]),'Mã lạ');
-  XLSX.utils.book_append_sheet(wb,sheet([['Khu','Khách','Mã thùng','Mã đơn','Kiện số','Tên hàng','Trạng thái','Giờ nhận','Cont'],...[...S.boxes.values()].filter(b=>cs.has(b.cont)).sort((a,b)=>zinfo(a.cust).n-zinfo(b.cust).n).map(b=>[zinfo(b.cust).n,b.cust,b.code||b.scan2||'(không mã)',b.ref,b.pkg,b.name,ST[b.st],fmt(b.rt),b.cont])],[6,40,22,26,7,28,10,17,13]),'Chi tiết');return wb}
+  XLSX.utils.book_append_sheet(wb,sheet([['Khu','Khách','Mã thùng','Mã đơn','Kiện số','Tên hàng','Trạng thái','Giờ nhận','Cont','Số lần quét trùng'],...[...S.boxes.values()].filter(b=>cs.has(b.cont)).sort((a,b)=>zinfo(a.cust).n-zinfo(b.cust).n).map(b=>[zinfo(b.cust).n,b.cust,b.code||b.scan2||'(không mã)',b.ref,b.pkg,b.name,ST[b.st],fmt(b.rt),b.cont,dupN(b)||''])],[6,40,22,26,7,28,10,17,13]),'Chi tiết');return wb}
 
 /* ================= Kiểm khu ================= */
 function latestCont(){const c=Object.entries(S.kv.conts||{}).sort((a,b)=>b[1].at-a[1].at)[0];return c?[c[0]]:[]}
@@ -10617,7 +10620,7 @@ function zoneScan(raw,how){const z=zcur;if(!z)return;
   addUnk(z,code);zbad(`Mã ${code} không có trong danh sách`,'Đã ghi vào mục "Mã lạ" của khu này. Kiểm tra tem thùng.');rerender()}
 function zoneBox(b,how,raw,note){const z=zcur;if(!b||!z)return;
   if(b.st==='xuat'){return zbad(`Kiện này ĐÃ XUẤT rồi`,`Phiếu ${b.slip} (${fmt(b.t)}) · khách ${b.cust} · đơn ${b.ref} kiện ${b.pkg}`)}
-  if(b.zone===z){feedback(b.cust===z?'warn':'bad big',b.cust===z?`Đã quét rồi: kiện ${b.pkg} · ${short(b.code||b.scan2)}`:`Đã quét rồi, vẫn SAI KHU: kiện của ${b.cust}`,b.cust===z?'Không tính lại.':'→ Chuyển sang khu '+b.cust);beep(b.cust===z);return}
+  if(b.zone===z){feedback(b.cust===z?'warn':'bad big',b.cust===z?`Đã quét rồi: kiện ${b.pkg} · ${short(b.code||b.scan2)}`:`Đã quét rồi, vẫn SAI KHU: kiện của ${b.cust}`,b.cust===z?'Không tính lại.':'→ Chuyển sang khu '+b.cust);addDup(b,'Kiểm khu '+z);beep(b.cust===z?'dup':'bad');rerender();return}
   const prevZ=b.zone;b.zone=z;b.zt=Date.now();b.zhow=how;if(b.st==='chua')b.st='nhan';lastId=b.id;saveBox(b);
   if(b.cust===z){const st=zStats(z);feedback('ok',st.miss.length?`ĐÚNG KHU · kiện ${b.pkg} · ${b.name}`:'ĐỦ! Khu này đã thấy hết kiện của khách',`${note?note+' ':''}Đúng ${st.ok.length}/${st.exp.length} · còn thiếu ${st.miss.length}${prevZ&&prevZ!==z?` · trước đó ghi ở khu ${prevZ}`:''}`);beep(true)}
   else{showZone(b.cust,`Đơn ${b.ref} · kiện ${b.pkg} · ${short(b.code||b.scan2)}`,'','SAI KHU! CHUYỂN SANG');beep(false);say('Sai khu. Chuyển sang '+sayName(b.cust))}
@@ -10627,7 +10630,7 @@ function zoneBoxDlg(b){if(!b)return;const z=zcur;
   if(b.zone===z)return showDlg(`<h3>Kiện ${esc(b.pkg)} · ${esc(b.name)}</h3><p>Đã thấy ở khu này lúc ${esc(fmt(b.zt))}.</p><div class="acts"><button data-close>Đóng</button><button data-zclear="${esc(b.id)}">Bỏ ghi nhận</button></div>`);
   showDlg(`<h3>Kiện ${esc(b.pkg)} · ${esc(b.name)}</h3><p><code>${esc(b.code||b.scan2||'(không mã)')}</code> · đơn ${esc(b.ref)}<br>${b.zone?`Đang ghi ở khu <b>${esc(b.zone)}</b>.`:'Chưa quét thấy ở khu nào.'}</p><div class="acts"><button data-close>Đóng</button><button class="pri" data-zhere="${esc(b.id)}">Thấy ở khu này (ghi tay)</button></div>`)}
 const zl=c=>{const z=zinfo(c);return`Khu ${z.n} · ${z.nm}`};
-const zRow=(b,extra)=>`<button class="box card ${extra||''} ${b.id===lastId?'last':''}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span style="display:block">${esc(b.name)}</span><span class="c">${b.code?`${esc(b.code.slice(0,-6))}<b>${esc(short(b.code))}</b>`:b.scan2?`Mã quét: <b>${esc(b.scan2)}</b>`:'<i>không mã</i>'} · ${esc(b.ref)}</span></span><span class="s"></span></button>`;
+const zRow=(b,extra,sx)=>`<button class="box card ${extra||''} ${b.id===lastId?'last':''}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span style="display:block">${esc(b.name)}</span><span class="c">${b.code?`${esc(b.code.slice(0,-6))}<b>${esc(short(b.code))}</b>`:b.scan2?`Mã quét: <b>${esc(b.scan2)}</b>`:'<i>không mã</i>'} · ${esc(b.ref)}</span></span><span class="s" ${sx?'style="color:var(--bad);white-space:normal;max-width:9em;text-align:right"':''}>${dupN(b)?`<span style="color:var(--warn)">trùng ×${dupN(b)}</span><br>`:''}${sx?esc(sx):''}</span></button>`;
 function contChips(){const all=Object.keys(S.kv.conts||{}),cs=zConts();return`<div class="chips">${all.map(c=>`<button data-zcont="${esc(c)}" aria-pressed="${cs.has(c)}">Cont ${esc(c)}</button>`).join('')}</div>`}
 function renderZHome(){
   if(!S.boxes.size){V.innerHTML='<div class="empty"><h2>Chưa có dữ liệu</h2><p class="mute">Nạp file Excel ở tab Dữ liệu trước.</p></div>';return}
@@ -10642,7 +10645,7 @@ function renderZone(){V.innerHTML=`<div class="row"><button data-act="zback">←
 function zoneDyn(){const z=zcur,st=zStats(z),unk=zUnk(z);
   const where={};st.miss.forEach(b=>{const k=b.zone||'';(where[k]=where[k]||[]).push(b)});
   return`<div class="stat"><div><b style="color:var(--ok)">${st.ok.length}/${st.exp.length}</b><span>Đúng khu</span></div><div><b style="color:${st.extra.length?'var(--bad)':'inherit'}">${st.extra.length}</b><span>Dư (khách khác)</span></div><div><b style="color:${st.miss.length?'var(--bad)':'var(--ok)'}">${st.miss.length}</b><span>Thiếu</span></div></div>
-  ${st.extra.length?`<h3 style="color:var(--bad)">Kiện DƯ trong khu này: chuyển đi</h3>${st.extra.map(b=>zRow(b,'zx').replace('<span class="s"></span>',`<span class="s" style="color:var(--bad);white-space:normal;max-width:9em;text-align:right">→ ${esc(zl(b.cust))}</span>`)).join('')}`:''}
+  ${st.extra.length?`<h3 style="color:var(--bad)">Kiện DƯ trong khu này: chuyển đi</h3>${st.extra.map(b=>zRow(b,'zx','→ '+zl(b.cust))).join('')}`:''}
   ${st.miss.length?`<h3>Kiện THIẾU (${st.miss.length})</h3>${Object.entries(where).sort((a,b)=>(a[0]==='')-(b[0]==='')).map(([k,l])=>`<p class="mute" style="margin:10px 0 2px">${k?`<b style="color:var(--bad)">${l.length} kiện đang nằm ở ${esc(zl(k))}</b>`:`${l.length} kiện chưa quét thấy ở khu nào`}</p>${l.map(b=>zRow(b)).join('')}`).join('')}`:st.exp.length?'<p class="card" style="color:var(--ok);font-weight:700">Khu đã đủ tất cả kiện của khách.</p>':''}
   ${unk.length?`<h3>Mã lạ quét được ở khu này (${unk.length})</h3>${unk.map(u=>`<div class="err"><code>${esc(u.raw)}</code> · ${esc(fmt(u.t).slice(11))}</div>`).join('')}`:''}
   ${st.ok.length?`<details class="card"><summary><b style="color:var(--ok)">${st.ok.length} kiện đúng khu</b></summary>${st.ok.map(b=>zRow(b,'here')).join('')}</details>`:''}`}
@@ -10672,12 +10675,12 @@ function finishDlg(){const slip=openSlipOf(cur);const bx=boxesOf(cur),miss=bx.fi
   <div class="acts">${slip.items.length?'':'<button class="danger" data-act="dropSlip">Hủy phiếu trống</button>'}<button data-close>Quay lại quét</button><button class="pri" data-act="closeSlip" ${slip.items.length?'':'disabled'}>Lưu phiếu & tải Excel</button></div>`)}
 async function closeSlip(){const slip=openSlipOf(cur);slip.note=$('#snote').value.trim();slip.end=Date.now();await saveSlip(slip);stopCam();closeDlg();fbHTML='Sẵn sàng.';fbCls='';
   await exportSlip(slip);render();
-  showDlg(`<h3>Đã lưu phiếu ${esc(slip.id)}</h3><p>${slip.items.length} thùng. File Excel phiếu đã được tạo.</p><p class="mute">Nên sao lưu dữ liệu sau mỗi ngày làm việc (file .json, giữ trong Drive hoặc Zalo).</p><div class="acts"><button data-close>Để sau</button><button class="pri" data-act="backup">Sao lưu ngay</button></div>`)}
+  showDlg(`<h3>Đã lưu phiếu ${esc(slip.id)}</h3><p>${slip.items.length} thùng. File Excel phiếu đã được tạo.</p><p class="mute">Nên sao lưu dữ liệu sau mỗi ngày làm việc (file .json, giữ trong Drive hoặc Zalo).</p><div class="acts"><button data-close>Để sau</button><button class="pri" data-act="backupShare">Sao lưu lên Drive</button></div>`)}
 function slipWB(s){const items=s.items.map(i=>S.boxes.get(i.id)).filter(Boolean);
   const miss=boxesOf(s.cust).filter(b=>b.st!=='xuat');const wb=XLSX.utils.book_new();
   const head=[['PHIẾU XUẤT HÀNG'],['Số phiếu',s.id],['Khách',s.cust],['Bắt đầu',fmt(s.start)],['Kết thúc',fmt(s.end)],['Số thùng xuất',items.length],['Khách còn thiếu (sau phiếu này)',miss.length],['Ghi chú',s.note],[]];
-  const H=['STT','Mã thùng','Mã đơn (合同号)','Phòng / hạng mục','Kiện số','Tên hàng','Kích thước (mm)','KL (kg)','Container','Cách ghi nhận','Giờ','Ghi chú'];
-  XLSX.utils.book_append_sheet(wb,sheet([...head,H,...items.map((b,i)=>[i+1,b.code||b.scan2||'(không mã)',b.ref,b.room,b.pkg,b.name,b.size,b.gw||'',b.cont,HOW[b.how]||b.how,fmt(b.t),b.note])],[5,22,26,30,7,28,16,8,14,13,17,24]),'Phiếu xuất');
+  const H=['STT','Mã thùng','Mã đơn (合同号)','Phòng / hạng mục','Kiện số','Tên hàng','Kích thước (mm)','KL (kg)','Container','Cách ghi nhận','Giờ','Ghi chú','Số lần quét trùng'];
+  XLSX.utils.book_append_sheet(wb,sheet([...head,H,...items.map((b,i)=>[i+1,b.code||b.scan2||'(không mã)',b.ref,b.room,b.pkg,b.name,b.size,b.gw||'',b.cont,HOW[b.how]||b.how,fmt(b.t),b.note,dupN(b)||''])],[5,22,26,30,7,28,16,8,14,13,17,24]),'Phiếu xuất');
   XLSX.utils.book_append_sheet(wb,sheet([['Mã thùng','Mã đơn','Phòng / hạng mục','Kiện số','Tên hàng','Trạng thái'],...miss.map(b=>[b.code||'(không mã)',b.ref,b.room,b.pkg,b.name,ST[b.st]])],[22,26,30,7,28,12]),'Còn thiếu');
   XLSX.utils.book_append_sheet(wb,sheet([['Giờ','Mã quét','Lỗi'],...s.errs.map(e=>[fmt(e.t),e.raw,e.msg])],[17,30,70]),'Lỗi quét');return wb}
 const fnSafe=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^\w.-]+/g,'_').replace(/_+/g,'_').slice(0,40);
@@ -10688,14 +10691,19 @@ function renderSlips(){const list=[...S.slips.values()].sort((a,b)=>b.start-a.st
 
 /* ---------- data tab ---------- */
 function masterWB(){const wb=XLSX.utils.book_new(),all=[...S.boxes.values()].sort((a,b)=>(a.cust.localeCompare(b.cust,'vi'))||(a.ref<b.ref?-1:a.ref>b.ref?1:(a.pkg-b.pkg)||0));
-  XLSX.utils.book_append_sheet(wb,sheet([['Container','Khách','Mã đơn (合同号)','Phòng / hạng mục','Loại','Kiện số','Tên hàng','Mã thùng','Trạng thái','Số phiếu','Thời gian xuất','Cách ghi nhận','Ghi chú'],...all.map(b=>[b.cont,b.cust,b.ref,b.room,b.cat,b.pkg,b.name,b.code||(b.scan2?b.scan2+' (quét)':'(không mã)'),ST[b.st],b.slip||'',fmt(b.t),HOW[b.how]||'',b.note||''])],[13,34,26,30,9,7,28,22,10,14,17,12,20]),'Trạng thái thùng');
+  XLSX.utils.book_append_sheet(wb,sheet([['Container','Khách','Mã đơn (合同号)','Phòng / hạng mục','Loại','Kiện số','Tên hàng','Mã thùng','Trạng thái','Số phiếu','Thời gian xuất','Cách ghi nhận','Ghi chú','Số lần quét trùng'],...all.map(b=>[b.cont,b.cust,b.ref,b.room,b.cat,b.pkg,b.name,b.code||(b.scan2?b.scan2+' (quét)':'(không mã)'),ST[b.st],b.slip||'',fmt(b.t),HOW[b.how]||'',b.note||'',dupN(b)||''])],[13,34,26,30,9,7,28,22,10,14,17,12,20]),'Trạng thái thùng');
   const cs=customers().sort((a,b)=>a.name.localeCompare(b.name,'vi'));
   XLSX.utils.book_append_sheet(wb,sheet([['Khách','Số đơn','Tổng thùng','Chưa nhận','Đã nhận (trong kho)','Đã xuất','Còn phải giao'],...cs.map(c=>{const b=boxesOf(c.name);return[c.name,c.refs.size,c.tot,b.filter(x=>x.st==='chua').length,b.filter(x=>x.st==='nhan').length,c.out,c.tot-c.out]})],[40,8,10,10,18,9,13]),'Tồn kho theo khách');
   XLSX.utils.book_append_sheet(wb,sheet([['Container','Khách','Mã đơn','Phòng','Kiện số','Tên hàng','Mã thùng'],...all.filter(b=>b.st==='nhan').map(b=>[b.cont,b.cust,b.ref,b.room,b.pkg,b.name,b.code||'(không mã)'])],[13,34,26,30,7,28,22]),'Đang trong kho');
-  XLSX.utils.book_append_sheet(wb,sheet([['Số phiếu','Khách','Bắt đầu','Kết thúc','Số thùng','Lỗi quét','Ghi chú'],...[...S.slips.values()].sort((a,b)=>a.start-b.start).map(s=>[s.id,s.cust,fmt(s.start),s.end?fmt(s.end):'Đang mở',s.items.length,s.errs.length,s.note])],[16,34,17,17,9,9,30]),'Phiếu xuất');return wb}
+  XLSX.utils.book_append_sheet(wb,sheet([['Số phiếu','Khách','Bắt đầu','Kết thúc','Số thùng','Lỗi quét','Ghi chú'],...[...S.slips.values()].sort((a,b)=>a.start-b.start).map(s=>[s.id,s.cust,fmt(s.start),s.end?fmt(s.end):'Đang mở',s.items.length,s.errs.length,s.note])],[16,34,17,17,9,9,30]),'Phiếu xuất');
+  XLSX.utils.book_append_sheet(wb,sheet([['Khách','Mã thùng','Mã đơn','Kiện số','Tên hàng','Số lần trùng','Các lần quét trùng'],...[...S.boxes.values()].filter(b=>dupN(b)).sort((a,b)=>dupN(b)-dupN(a)).map(b=>[b.cust,b.code||b.scan2||'',b.ref,b.pkg,b.name,dupN(b),b.dups.map(d=>fmt(d.t)+' ('+d.ctx+')').join('; ')])],[34,22,26,7,28,11,80]),'Quét trùng');return wb}
 function stamp(){const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`}
-async function backup(){const data={app:'kiemhang',v:1,at:Date.now(),boxes:[...S.boxes.values()],orders:[...S.orders.values()],slips:[...S.slips.values()],conts:S.kv.conts||{},zunk:S.kv.zunk||{},zmap:S.kv.zmap||{},runk:S.kv.runk||[],zconts:S.kv.zconts||[]};
-  const ok=await saveFile(`kiemhang_saoluu_${stamp()}.json`,new Blob([JSON.stringify(data)],{type:'application/json'}));
+async function backup(share){const data={app:'kiemhang',v:1,at:Date.now(),boxes:[...S.boxes.values()],orders:[...S.orders.values()],slips:[...S.slips.values()],conts:S.kv.conts||{},zunk:S.kv.zunk||{},zmap:S.kv.zmap||{},runk:S.kv.runk||[],zconts:S.kv.zconts||[]};
+  const name=`kiemhang_saoluu_${stamp()}.json`,blob=new Blob([JSON.stringify(data)],{type:'application/json'});let ok=false;
+  if(share){const f=new File([blob],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name});ok=true;toast('Đã gửi file sao lưu. Kiểm tra trong Drive.',4000)}catch(e){if(e&&e.name==='AbortError'){toast('Đã hủy');return}}}
+    else toast('Trang này không mở được bảng chia sẻ: file sẽ được tải về, rồi mở Drive để tải lên.',5000)}
+  if(!ok)ok=await saveFile(name,blob);
   if(ok){kvSet('dirty',0);kvSet('lastBackup',Date.now());closeDlg();render()}}
 async function restore(file){let d;try{d=JSON.parse(await file.text())}catch(e){}
   if(!d||d.app!=='kiemhang'||!Array.isArray(d.boxes)){showDlg('<h3>File không hợp lệ</h3><p>Đây không phải file sao lưu của ứng dụng kiểm hàng.</p><div class="acts"><button data-close>Đóng</button></div>');return}
@@ -10707,8 +10715,8 @@ function renderData(){const conts=S.kv.conts||{};const all=[...S.boxes.values()]
   <div class="card"><h3 style="margin-top:0">Nạp file Excel container</h3><p class="mute">File 发货清单 Oppein. Nạp lại cùng file không làm mất trạng thái đã quét.</p><label class="btn pri">Chọn file Excel<input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import multiple></label></div>
   ${Object.keys(conts).map(c=>{const b=all.filter(x=>x.cont===c),ch=b.filter(x=>x.st==='chua').length;return`<div class="card"><div class="row"><b class="grow">Cont ${esc(c)}</b><span class="mute">nạp ${esc(fmt(conts[c].at))}</span></div><div class="mute">${b.length} thùng · chưa nhận ${ch} · trong kho ${b.filter(x=>x.st==='nhan').length} · đã xuất ${b.filter(x=>x.st==='xuat').length}</div>${ch?`<button style="margin-top:8px" data-recv="${esc(c)}">Đánh dấu cả cont đã nhận vào kho</button>`:''}<p class="mute" style="margin-bottom:0">Chế độ quét nhận cont: sẽ làm ở bước sau.</p></div>`}).join('')}
   <div class="card"><h3 style="margin-top:0">File tổng</h3><p class="mute">Trạng thái từng thùng (chưa nhận / đã nhận / đã xuất), tồn kho theo khách, danh sách phiếu.</p><button class="pri" data-act="master" ${all.length?'':'disabled'}>Tải file tổng (.xlsx)</button></div>
-  <div class="card"><h3 style="margin-top:0">Sao lưu</h3><p class="mute">Dữ liệu chỉ nằm trong trình duyệt của máy này. Sao lưu cuối mỗi ngày; file .json dùng để khôi phục hoặc chuyển sang máy khác.<br>Lần sao lưu gần nhất: <b>${S.kv.lastBackup?esc(fmt(S.kv.lastBackup)):'chưa có'}</b>${S.kv.dirty?' · <span style="color:var(--bad)">có thay đổi chưa sao lưu</span>':''}</p>
-  <div class="row"><button class="pri" data-act="backup" ${all.length?'':'disabled'}>Sao lưu ngay</button><label class="btn">Khôi phục từ file<input type="file" accept=".json,application/json" id="rest"></label></div></div>
+  <div class="card"><h3 style="margin-top:0">Sao lưu</h3><p class="mute">Dữ liệu chỉ nằm trong trình duyệt của máy này. Sao lưu cuối mỗi ngày. Nút "Sao lưu lên Drive" mở bảng chia sẻ của điện thoại: chọn Drive (hoặc Zalo) là xong. File .json dùng để khôi phục hoặc chuyển sang máy khác.<br>Lần sao lưu gần nhất: <b>${S.kv.lastBackup?esc(fmt(S.kv.lastBackup)):'chưa có'}</b>${S.kv.dirty?' · <span style="color:var(--bad)">có thay đổi chưa sao lưu</span>':''}</p>
+  <div class="row"><button class="pri" data-act="backupShare" ${all.length?'':'disabled'}>Sao lưu lên Drive</button><button data-act="backup" ${all.length?'':'disabled'}>Tải file sao lưu về máy</button><label class="btn">Khôi phục từ file<input type="file" accept=".json,application/json" id="rest"></label></div></div>
   <div class="card"><h3 style="margin-top:0">Xóa hết dữ liệu</h3><p class="mute">Dùng khi bắt đầu lại từ đầu. Hãy sao lưu trước.</p><button class="danger" data-act="wipe">Xóa toàn bộ</button></div>
   ${storageOK?'':'<p class="err">Trình duyệt này không cho lưu dữ liệu lâu dài: dữ liệu sẽ mất khi đóng trang.</p>'}`;
   $('#rest').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)}}
@@ -10764,6 +10772,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     case'closeSlip':closeSlip();break;
     case'dropSlip':{const s=openSlipOf(cur);S.slips.delete(s.id);if(storageOK){const tx=idb.transaction('slips','readwrite');tx.objectStore('slips').delete(s.id)}stopCam();closeDlg();render();break}
     case'backup':backup();break;
+    case'backupShare':backup(true);break;
     case'master':saveFile(`TongHop_KiemHang_${stamp()}.xlsx`,xlsxBlob(masterWB()));break;
     case'wipe':showDlg('<h3>Xóa toàn bộ dữ liệu?</h3><p>Mọi container, trạng thái thùng và phiếu xuất trên máy này sẽ bị xóa, không lấy lại được (trừ khi có file sao lưu).</p><div class="acts"><button data-close>Không</button><button class="danger" data-act="wipe2">Xóa hết</button></div>');break;
     case'wipe2':await clearAll();S.boxes.clear();S.orders.clear();S.slips.clear();S.kv={};closeDlg();cur=null;render();toast('Đã xóa');break}
