@@ -10283,7 +10283,7 @@ const pad=n=>String(n).padStart(2,'0');
 const fmt=t=>{if(!t)return'';const d=new Date(t);return`${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const dayKey=t=>{const d=new Date(t);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const ST={chua:'Chưa nhận',nhan:'Đã nhận',xuat:'Đã xuất'};
-const HOW={quet:'Quét camera',anh:'Chụp ảnh',go:'Gõ mã',tay:'Nhập tay',may:'Máy quét'};
+const HOW={quet:'Quét camera',anh:'Chụp ảnh',go:'Nhập tay',tu:'Tự gán',sau:'Chọn đơn sau',tay:'Nhập tay',may:'Máy quét'};
 let toastT;
 function toast(m,ms=2600){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',ms)}
 
@@ -10550,12 +10550,21 @@ function wireScan(){
   const ti=$('#typ'),sg=$('#sug');let typedFast=0,lastKey=0;
   ti.onkeydown=e=>{const n=performance.now();if(n-lastKey<35)typedFast++;lastKey=n;
     if(e.key==='Enter'){e.preventDefault();const v=ti.value.trim();if(!v)return;const m=matchTyped(v);
-      if(m.length===1&&v.length<12){pickBox(m[0],'go')}else handleScan(v,typedFast>4?'may':'go');ti.value='';sg.hidden=true;typedFast=0}};
-  ti.oninput=()=>{const v=ti.value.trim();if(v.length<3){sg.hidden=true;return}const m=matchTyped(v).slice(0,15);
-    sg.hidden=false;sg.innerHTML=m.length?m.map(b=>`<button data-pick="${esc(b.id)}"><b>${esc(b.code||b.scan2)}</b><br><span class="mute">${esc(b.cust===actCust()?(tab==='zone'?'✓ Khách của khu này':'✓ Khách này'):'Khách khác: '+b.cust)} · kiện ${esc(b.pkg)} · ${esc(ST[b.st])}</span></button>`).join(''):'<div class="mute" style="padding:10px">Không có mã nào khớp</div>'};
+      if(typedFast>4)handleScan(v,'may');else if(m.length===1)pickBox(m[0],'go');else if(m.length>1){typedFast=0;toast('Có '+m.length+' kiện khớp: bấm chọn đúng kiện trong danh sách');ti.oninput();return}else handleScan(v,'go');ti.value='';sg.hidden=true;typedFast=0}};
+  ti.oninput=()=>{const v=ti.value.trim();if(v.length<3){sg.hidden=true;return}const all=matchTyped(v),m=all.slice(0,30);const tot={};m.forEach(b=>{if(!(b.ref in tot))tot[b.ref]=[...S.boxes.values()].filter(x=>x.ref===b.ref).length});
+    sg.hidden=false;sg.innerHTML=m.length?(all.length>30?`<div class="mute" style="padding:6px 10px">${all.length} kiện khớp, gõ thêm để lọc</div>`:'')+m.map(b=>{const dn=typedDone(b),c=b.code||b.scan2;return`<button data-pick="${esc(b.id)}" style="${dn?'opacity:.45':''}"><span style="font-family:ui-monospace,Menlo,monospace;font-size:13px">${refHTML(b)}</span> · <b>kiện ${esc(b.pkg)}/${tot[b.ref]}</b><br><span class="mute" style="font-size:13px">${c?esc(short(c))+' · ':''}${esc(tab==='recv'?CL(b.cust):b.cust===actCust()?(tab==='zone'?'✓ Khách của khu này':'✓ Khách này'):'Khách khác: '+CL(b.cust))} · ${dn?'<b>'+esc(tab==='ship'?(b.st==='xuat'?'Đã xuất':ST[b.st]):tab==='zone'?'Đã thấy ở khu này':ST[b.st])+'</b>':esc(ST[b.st])}</span></button>`}).join(''):'<div class="mute" style="padding:10px">Không có kiện nào khớp (gõ số cuối mã dưới QR hoặc một đoạn REF NO)</div>'};
   sg.onclick=e=>{const p=e.target.closest('[data-pick]');if(!p)return;pickBox(S.boxes.get(p.dataset.pick),'go');ti.value='';sg.hidden=true}}
-function matchTyped(v){v=v.toUpperCase().replace(/\s/g,'');const out=[];for(const b of S.boxes.values()){const c=b.code||b.scan2||'';if(!c)continue;if(c.endsWith(v)||(v.length>=5&&c.includes(v)))out.push(b)}
-  const c0=actCust();return out.sort((a,b)=>((b.cust===c0)-(a.cust===c0))||((a.st==='xuat')-(b.st==='xuat')))}
+const tN=x=>String(x||'').toUpperCase().replace(/[\s\-_.\/]/g,'');
+const typedDone=b=>tab==='recv'?b.st!=='chua':tab==='zone'?b.zone===zcur:b.st==='xuat';
+function matchTyped(raw){const v=tN(raw);if(v.length<2)return[];const out=[],rpS=new Set();
+  const sp=String(raw).trim().match(/^(.*?\S)[\s\-]+(\d{1,3})$/),rp=sp?tN(sp[1]):'',pk=sp?sp[2]:'';
+  const tails=[];if(!sp)for(let k=1;k<=3&&k<v.length;k++){const a=v.slice(0,-k),d=v.slice(-k);if(/^\d+$/.test(d)&&/[A-Z]/.test(a)&&a.length>=2)tails.push([a,d])}
+  for(const b of S.boxes.values()){const c=tN(b.code||b.scan2||''),r=tN(b.ref),pg=String(b.pkg);
+    const hitC=c&&(c.endsWith(v)||(v.length>=5&&c.includes(v)));
+    const hitR=v.length>=3&&/[A-Z]/.test(v)&&r.includes(v);
+    const hitRP=(rp&&rp.length>=2&&r.includes(rp)&&pg===pk)||tails.some(([a,d])=>r.includes(a)&&pg===d);
+    if(hitC||hitR||hitRP){out.push(b);if(hitRP)rpS.add(b.id)}}
+  const c0=actCust();return out.sort((a,b)=>(rpS.has(b.id)-rpS.has(a.id))||((b.cust===c0)-(a.cust===c0))||(typedDone(a)-typedDone(b))||(a.ref<b.ref?-1:a.ref>b.ref?1:(a.pkg-b.pkg)||0))}
 
 /* ---------- scan logic ---------- */
 const codeIdx=()=>{const m=new Map();for(const b of S.boxes.values()){if(b.code)m.set(b.code,b);if(b.scan2)m.set(b.scan2,b)}return m};
@@ -10747,7 +10756,7 @@ function recvWB(){const wb=XLSX.utils.book_new(),rc=rCusts(),cs=zConts();
   XLSX.utils.book_append_sheet(wb,sheet([['Cont: '+[...cs].join(', '),'Lúc '+fmt(Date.now())],[],['Khu','Khách','Tên gọi','Phải nhận','Đã nhận','Còn thiếu'],...rc.map(x=>{const z=zinfo(x.c);return[z.n,CL(x.c),z.nm,x.tot,x.got,x.tot-x.got]})],[6,40,18,10,9,10]),'Tổng hợp nhận');
   XLSX.utils.book_append_sheet(wb,sheet([['Khu','Khách','Mã thùng','Mã đơn','Phòng','Kiện số','Tên hàng','Cont'],...rc.flatMap(x=>x.miss.map(b=>[zinfo(x.c).n,CL(x.c),b.code||'(không mã)',b.ref,b.room,b.pkg,b.name,b.cont]))],[6,40,22,26,30,7,28,13]),'Kiện chưa nhận');
   XLSX.utils.book_append_sheet(wb,sheet([['Mã quét','Giờ','Gợi ý khách','Trạng thái'],...(S.kv.runk||[]).filter(u=>![...S.boxes.values()].some(b=>b.scan2===u.raw)).map(u=>[u.raw,fmt(u.t),u.hint||'',u.w?'Chờ chọn đơn':'Mã lạ'])],[30,17,40,14]),'Mã lạ');
-  XLSX.utils.book_append_sheet(wb,sheet([['Khu','Khách','Mã thùng','Mã đơn','Kiện số','Tên hàng','Trạng thái','Giờ nhận','Cont','Số lần quét trùng','Cách gán đơn'],...[...S.boxes.values()].filter(b=>cs.has(b.cont)).sort((a,b)=>zinfo(a.cust).n-zinfo(b.cust).n).map(b=>[zinfo(b.cust).n,CL(b.cust),b.code||b.scan2||'(không mã)',b.ref,b.pkg,b.name,ST[b.st],fmt(b.rt),b.cont,dupN(b)||'',b.virt&&b.scan2?(b.auto?'Tự gán':'Chọn tay'):''])],[6,40,22,26,7,28,10,17,13,10,12]),'Chi tiết');return wb}
+  XLSX.utils.book_append_sheet(wb,sheet([['Khu','Khách','Mã thùng','Mã đơn','Kiện số','Tên hàng','Trạng thái','Giờ nhận','Cont','Số lần quét trùng','Cách gán đơn','Cách nhận'],...[...S.boxes.values()].filter(b=>cs.has(b.cont)).sort((a,b)=>zinfo(a.cust).n-zinfo(b.cust).n).map(b=>[zinfo(b.cust).n,CL(b.cust),b.code||b.scan2||'(không mã)',b.ref,b.pkg,b.name,ST[b.st],fmt(b.rt),b.cont,dupN(b)||'',b.virt&&b.scan2?(b.auto?'Tự gán':'Chọn tay'):'',HOW[b.rhow]||b.rhow||''])],[6,40,22,26,7,28,10,17,13,10,12,14]),'Chi tiết');return wb}
 
 /* ================= Kiểm khu ================= */
 function latestCont(){const c=Object.entries(S.kv.conts||{}).sort((a,b)=>b[1].at-a[1].at)[0];return c?[c[0]]:[]}
