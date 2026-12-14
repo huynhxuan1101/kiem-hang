@@ -10881,9 +10881,9 @@ function renderData(){const conts=S.kv.conts||{};const all=[...S.boxes.values()]
   $('#rest').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
   const gq=$('#gq');if(gq){gq.oninput=gList;gList()}}
 function invCard(){const m=new Map(),now=Date.now(),conts=S.kv.conts||{},tc={};for(const b of S.boxes.values())if(b.st==='nhan'){let x=m.get(b.cust);if(!x)m.set(b.cust,x={c:b.cust,n:0,t:Infinity,bc:{}});x.n++;x.bc[b.cont]=(x.bc[b.cont]||0)+1;tc[b.cont]=(tc[b.cont]||0)+1;const t=b.rt||(conts[b.cont]||{}).at||now;if(t<x.t)x.t=t}
-  const l=[...m.values()].map(x=>Object.assign(x,{d:Math.max(0,Math.floor((now-x.t)/864e5))})).sort((a,b)=>b.d-a.d||b.n-a.n);if(!l.length)return'';
+  const l=[...m.values()].sort((a,b)=>b.n-a.n);if(!l.length)return'';
   const by=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`${esc(cl(c))}: ${n}`).join(' · ');
-  return`<details class="card"><summary><b>Tồn kho: ${l.reduce((a,x)=>a+x.n,0)} kiện</b> <span class="mute">(${by(tc)})</span></summary><p class="mute" style="margin:6px 0 2px">Mã OP - tên khách - số kiện (theo cont) - số ngày trong kho</p>${l.map(x=>`<div class="inv"><span>${esc(opsTxt(x.c)||'—')} - ${esc(zinfo(x.c).nm)} - <b>${x.n} kiện</b>${Object.keys(x.bc).length>1||cl(Object.keys(x.bc)[0])?` <span class="mute">(${by(x.bc)})</span>`:''}</span><b class="d"${x.d>=30?' style="color:var(--bad)"':''}>${x.d} ngày</b></div>`).join('')}</details>`}
+  return`<details class="card"><summary><b>Tồn kho: ${l.reduce((a,x)=>a+x.n,0)} kiện</b> <span class="mute">(${by(tc)})</span></summary><p class="mute" style="margin:6px 0 2px">Mã OP - tên khách - số kiện (theo cont)</p>${l.map(x=>`<div class="inv"><span>${esc(opsTxt(x.c)||'—')} - ${esc(zinfo(x.c).nm)} - <b>${x.n} kiện</b>${Object.keys(x.bc).length>1||cl(Object.keys(x.bc)[0])?` <span class="mute">(${by(x.bc)})</span>`:''}</span></div>`).join('')}</details>`}
 const gsel=new Set();
 function groupMembers(){const mem=new Map();for(const[raw,g]of GN){if(!mem.has(g))mem.set(g,[]);mem.get(g).push(raw)}return mem}
 function groupCard(){if(!S.boxes.size)return'';const merged=[...groupMembers()].filter(([g,l])=>l.length>1);
