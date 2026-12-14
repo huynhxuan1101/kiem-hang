@@ -78,14 +78,30 @@ nav.tabs button[aria-current=true]{color:var(--acc);font-weight:700;box-shadow:i
 .ord b{color:var(--ink)}
 .box{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;padding:8px 10px;margin:4px 0;font-weight:400;border-left:6px solid var(--line)}
 .box .n{font-weight:700;font-size:15px;text-align:center}
-.box .c{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
-.box .c b{color:var(--ink);font-size:15px}
+.box .c{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--mute);overflow-wrap:anywhere}
+.box .c b{color:var(--ink);font-size:13px}
 .box .s{font-size:13px;font-weight:700;white-space:nowrap}
 .box.here{background:var(--okbg);border-left-color:var(--ok)}
 .box.here .s{color:var(--ok)}
 .box.gone{opacity:.55;border-left-color:var(--mute)}
 .box.virt{border-left-style:dashed}
 .box.last{outline:3px solid var(--ok)}
+.box .z{display:block;font-size:12px;color:var(--mute)}
+.kr{display:grid;grid-template-columns:1.9em minmax(0,1fr) auto;gap:0 8px;align-items:center;padding:5px 8px;border-bottom:1px solid var(--line);border-left:4px solid transparent;font-size:12px;line-height:1.35}
+.kr .n{font-weight:700;text-align:center;color:var(--mute)}
+.kr .c{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere;display:block}
+.kr .c b{font-size:13px}
+.kr .z{display:block;color:var(--mute);font-size:11.5px}
+.kr .s{text-align:right;font-weight:700;white-space:nowrap}
+.kr.ok{background:var(--okbg);border-left-color:var(--ok)}.kr.ok .s{color:var(--ok)}
+.kr.gone{opacity:.6}
+.kl{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:4px 0 8px}
+.kl .ord{flex-wrap:nowrap;margin:0;padding:6px 8px;background:var(--bg);font-size:12.5px}
+.tg{display:inline-block;padding:0 5px;border-radius:4px;font-size:11px;font-weight:700;margin-left:4px;font-family:inherit;vertical-align:1px}
+.tg.dup{background:#ff7a00;color:#fff}.tg.auto{background:#fde68a;color:#111}
+.stat button{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-height:0;font-weight:400}
+.stat.s4{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.stat.s4 b{font-size:22px}.stat.s4 span{font-size:12px}
+.dupbig{background:#ff7a00;color:#fff;border:3px solid #fff;border-radius:10px;padding:6px 14px;font-size:clamp(32px,11vw,56px);line-height:1;font-weight:800;align-self:center;margin-bottom:6px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
 .chips button{min-height:38px;padding:4px 12px;font-size:14px;border-radius:99px}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -10373,7 +10389,7 @@ const short=c=>c?c.slice(-6):'';
 /* ================= UI state ================= */
 let tab='ship',zcur=null,zsum=false,cur=null,filter='all',lastId=null,custQ='';
 const V=$('#view');
-document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{stopCam();tab=b.dataset.tab;fbHTML='';fbCls='';fbSt=null;if(tab!=='ship')cur=null;if(tab!=='zone'){zcur=null;zsum=false}render();scrollTo(0,0)});
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{stopCam();tab=b.dataset.tab;fbHTML='';fbCls='';fbSt=null;if(tab!=='ship')cur=null;rcust=null;if(tab!=='zone'){zcur=null;zsum=false}render();scrollTo(0,0)});
 function setTabs(){document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===(tab==='zone'?'recv':tab)))}
 
 function backupBanner(){const d=S.kv.dirty,el=$('#bk');
@@ -10386,7 +10402,7 @@ function backupBanner(){const d=S.kv.dirty,el=$('#bk');
 function render(){setTabs();backupBanner();
   $('#hdrInfo').textContent=S.boxes.size?`${S.boxes.size} thùng · ${Object.keys(S.kv.conts||{}).length} cont`:'Chưa có dữ liệu';
   $('#endbar').hidden=true;
-  if(tab==='ship')cur?renderCust():renderHome();else if(tab==='recv')renderRecv();else if(tab==='zone')zcur?renderZone():zsum?renderZSum():renderZHome();else if(tab==='slips')renderSlips();else renderData()}
+  if(tab==='ship')cur?renderCust():renderHome();else if(tab==='recv')rcust?renderRCust():renderRecv();else if(tab==='zone')zcur?renderZone():zsum?renderZSum():renderZHome();else if(tab==='slips')renderSlips();else renderData()}
 
 /* ---------- home: customers ---------- */
 function renderHome(){
@@ -10434,9 +10450,9 @@ function custDyn(){
   ${Object.entries(groups).map(([ref,list])=>{const o=S.orders.get(ref)||{},vis=list.filter(show);if(!vis.length)return'';const d=list.filter(b=>b.st==='xuat').length;
     return`<div class="ord"><span><b>${esc(ref)}</b> · ${esc(o.room||'')}${o.cat?` · ${esc(o.cat)}`:''}</span><span>${d}/${list.length}</span></div>`+vis.map(b=>{
       const inHere=slip&&b.slip===slip.id,cls=['box','card',inHere?'here':b.st==='xuat'?'gone':'',b.virt?'virt':'',b.id===lastId?'last':''].join(' ');
-      const code=b.virt?(b.scan2?`Mã quét: <b>${esc(b.scan2)}</b>`:'<i>Không có mã: quét mã lạ hoặc bấm tay</i>'):`${esc(b.code.slice(0,-6))}<b>${esc(short(b.code))}</b>`;
-      const s=(dupN(b)?`<span style="color:var(--warn)">trùng ×${dupN(b)}</span><br>`:'')+(inHere?'✓ Phiếu này':b.st==='xuat'?esc(b.slip||'Đã xuất'):ST[b.st]);
-      return`<button class="${cls}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span style="display:block">${esc(b.name)}</span><span class="c">${code}</span></span><span class="s">${s}</span></button>`}).join('')}).join('')}`}
+      const code=refHTML(b);
+      const s=inHere?'✓ Phiếu này':b.st==='xuat'?esc(b.slip||'Đã xuất'):ST[b.st];
+      return`<button class="${cls}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span class="c" style="display:block">${code}</span><span class="z">${esc(sizeTxt(b))}${tagsHTML(b)}</span></span><span class="s">${s}</span></button>`}).join('')}).join('')}`}
 
 let fbSt=null;let fbHTML='Sẵn sàng. Bật camera, chụp ảnh mã hoặc gõ mã.',fbCls='';
 function feedback(cls,msg,sub){fbCls=cls;fbHTML=esc(msg)+(sub?`<small>${esc(sub)}</small>`:'');const f=$('#fb');fbSt=null;if(f){f.style.background='';f.style.color='';f.className='fb '+cls;f.innerHTML=fbHTML;f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}}
@@ -10446,6 +10462,10 @@ function beep(k){if(k===true)k='ok';if(k===false)k='bad';if(S.kv.snd!==false)try
   if(S.kv.vib!==false)try{navigator.vibrate&&navigator.vibrate(k==='ok'?60:k==='dup'?[50,60,50]:[300,100,300])}catch(e){}}
 function addDup(b,ctx){b.dups=(b.dups||[]).concat({t:Date.now(),ctx}).slice(-20);saveBox(b)}
 const dupN=b=>(b.dups||[]).length;
+const sizeTxt=b=>b.size?String(b.size).replace(/[×*]/g,'x')+' (mm)':'';
+const refHTML=b=>{const r=String(b.ref||''),i=r.lastIndexOf('-');return i>0?`${esc(r.slice(0,i+1))}<b>${esc(r.slice(i+1))}</b>`:`<b>${esc(r)}</b>`};
+const codeHTML=b=>{const c=b.code||b.scan2||'';return c?`${esc(c.slice(0,-6))}<b>${esc(c.slice(-6))}</b>`:'<i>không mã</i>'};
+const tagsHTML=b=>(dupN(b)?`<span class="tg dup">trùng ×${dupN(b)}</span>`:'')+(b.virt&&b.scan2&&b.auto?'<span class="tg auto">Tự gán</span>':'');
 
 function wireScan(){
   const f=$('#fb');if(f){f.className='fb '+fbCls;if(fbSt){f.style.background=fbSt.bg;f.style.color=fbSt.c}}
@@ -10550,7 +10570,7 @@ let voices=[];function loadVoices(){try{voices=speechSynthesis.getVoices()}catch
 function say(t){if(S.kv.speak===false)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='vi-VN';const v=voices.find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
 const zOn=()=>S.kv.zshow!==false;
 const sayName=c=>{const z=zinfo(c);return zOn()?`Khu ${z.n}, ${z.nm}`:z.nm};
-function showZone(c,sub,cls,head){const z=zinfo(c),f=$('#fb'),on=zOn();fbCls=on?'zone':'zone noz';fbSt=on?{bg:z.color,c:txtOn(z.color)}:{bg:'#111',c:'#fff'};fbHTML=`${head?`<span style="background:#e0262b;color:#fff;border-radius:8px;padding:6px 10px;font-size:22px;font-weight:700;align-self:center">${esc(head)}</span>`:''}${on?`<span class="k">KHU ${esc(z.n)}</span>`:''}<span class="nm">${esc(z.nm)}</span><small>${esc(sub||'')}</small>`;
+function showZone(c,sub,cls,head,dupHead){const z=zinfo(c),f=$('#fb'),on=zOn();fbCls=on?'zone':'zone noz';fbSt=on?{bg:z.color,c:txtOn(z.color)}:{bg:'#111',c:'#fff'};fbHTML=`${dupHead?`<span class="dupbig">QUÉT TRÙNG</span>`:''}${head?`<span style="background:#e0262b;color:#fff;border-radius:8px;padding:6px 10px;font-size:22px;font-weight:700;align-self:center">${esc(head)}</span>`:''}${on?`<span class="k">KHU ${esc(z.n)}</span>`:''}<span class="nm">${esc(z.nm)}</span><small>${esc(sub||'')}</small>`;
   if(f){f.className='fb zone'+(on?'':' noz')+(cls?' '+cls:'');f.innerHTML=fbHTML;f.style.background=fbSt.bg;f.style.color=fbSt.c;f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}}
 let pendingCode='';
 function recvScan(raw,how){const r=resolve(raw),key=r.code,now=Date.now();
@@ -10597,7 +10617,7 @@ function addRunk(raw,hint,w,img){const l=(S.kv.runk||[]).map(u=>u.raw===raw?{...
 function recvBox(b,how){const z=zinfo(b.cust);
   if(b.st==='xuat'){feedback('warn big','Kiện này ĐÃ XUẤT rồi',`Phiếu ${b.slip} · ${b.cust}`);beep(false);say('Kiện đã xuất rồi');return}
   const cs=zConts(),other=!cs.has(b.cont);
-  if(b.st==='nhan'){addDup(b,'Nhận cont');showZone(b.cust,`ĐÃ NHẬN RỒI lúc ${fmt(b.rt||b.zt).slice(11)} · trùng ${dupN(b)} lần · kiện ${b.pkg} · ${short(b.code||b.scan2)}`);beep('dup');rerender();say(sayName(b.cust));return}
+  if(b.st==='nhan'){addDup(b,'Nhận cont');showZone(b.cust,`Đã nhận lúc ${fmt(b.rt||b.zt).slice(11)} · trùng ${dupN(b)} lần · kiện ${b.pkg} · ${short(b.code||b.scan2)}`,'','',true);beep('dup');rerender();say(sayName(b.cust));return}
   if(other){cs.add(b.cont);kvSet('zconts',[...cs]);toast('Đã bật thêm cont '+b.cont,3000);setTimeout(render,50)}
   b.st='nhan';b.rt=Date.now();b.rhow=how;lastId=b.id;saveBox(b);
   const x=rCusts().find(q=>q.c===b.cust);
@@ -10610,14 +10630,35 @@ function renderRecv(){
 }
 const togBtns=()=>[['speak','Đọc to',S.kv.speak!==false],['zshow','Số khu & màu',zOn()],['snd','Âm báo',S.kv.snd!==false],['vib','Rung',S.kv.vib!==false],['later','Kiện không mã: chọn đơn sau',S.kv.later!==false]].map(([k,l,on])=>`<button data-act="${k}" class="${on?'dark':''}">${l}: ${on?'BẬT':'TẮT'}</button>`).join('');
 function recvDyn(){const rc=rCusts(),tot=rc.reduce((a,x)=>a+x.tot,0),got=rc.reduce((a,x)=>a+x.got,0),asg=new Set([...S.boxes.values()].filter(b=>b.scan2).map(b=>b.scan2)),unk=(S.kv.runk||[]).filter(u=>!asg.has(u.raw)&&!u.w),wl=waitList();
-  return`<div class="stat"><div><b style="color:var(--ok)">${got}</b><span>Đã nhận / ${tot}</span></div><div><b>${tot-got}</b><span>Chưa nhận</span></div><div><b style="color:${unk.length?'var(--bad)':'inherit'}">${unk.length}</b><span>Mã lạ</span></div></div>
+  const nd=recvDups().length;
+  return`<div class="stat s4"><div><b style="color:var(--ok)">${got}</b><span>Đã nhận / ${tot}</span></div><div><b>${tot-got}</b><span>Chưa nhận</span></div><div><b style="color:${unk.length?'var(--bad)':'inherit'}">${unk.length}</b><span>Mã lạ</span></div><button data-act="dups"><b style="color:${nd?'#ff7a00':'inherit'}">${nd}</b><span>Quét trùng ›</span></button></div>
   ${wl.length?`<div class="card" style="border:2px solid var(--warn,#d97706)"><b>Chờ chọn đơn: ${wl.length} kiện không mã</b><p class="mute" style="margin:4px 0 8px">Dỡ xong, bấm để chọn đơn cho từng kiện (xem số đơn trên tem).</p><div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap">${wl.map(u=>u.img?`<img src="${u.img}" style="width:72px;height:54px;object-fit:cover;border-radius:6px" alt="">`:`<code style="font-size:11px">${esc(short(u.raw))}</code>`).join('')}</div><button class="pri" data-act="pickq" style="width:100%">Chọn đơn cho ${wl.length} kiện</button></div>`:''}
   <div class="ctl">${togBtns()}</div><button data-act="rxls" style="width:100%;margin-top:8px">Tải Excel nhận cont</button>
   ${ncTable()}
-  <h3>Các khu (bấm để đổi số khu, màu, tên đọc)</h3><button data-act="renum">Đánh số lại khu 1, 2, 3… cho cont đang chọn</button>
-  ${rc.map(x=>{const z=zinfo(x.c),p=Math.round(x.got/x.tot*100);return`<button class="zr card" data-zedit="${esc(x.c)}"><span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span class="grow" style="flex:1"><b>${esc(z.nm)}</b> <span class="mute">${esc(x.c)}</span><br><span class="mute">Đã nhận <b style="color:var(--ink)">${x.got}/${x.tot}</b>${x.got===x.tot?' · <b style="color:var(--ok)">ĐỦ</b>':''}</span><span class="bar" style="display:block"><i style="width:${p}%"></i></span></span></button>`}).join('')}
+  <h3>Các khu</h3><p class="mute" style="margin-top:-4px">Bấm tên khách để xem từng kiện đã nhận / chưa nhận. Đổi số khu, màu, tên đọc ở tab Dữ liệu.</p>
+  ${rc.map(x=>{const z=zinfo(x.c),p=Math.round(x.got/x.tot*100);return`<button class="zr card" data-rcust="${esc(x.c)}"><span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span class="grow" style="flex:1"><b>${esc(z.nm)}</b> <span class="mute">${esc(x.c)}</span><br><span class="mute">Đã nhận <b style="color:var(--ink)">${x.got}/${x.tot}</b>${x.got===x.tot?' · <b style="color:var(--ok)">ĐỦ</b>':''}</span><span class="bar" style="display:block"><i style="width:${p}%"></i></span></span></button>`}).join('')}
   ${unk.length?`<h3 style="color:var(--bad)">Mã lạ (${unk.length})</h3>${unk.slice().reverse().map(u=>`<div class="err"><code>${esc(u.raw)}</code> · ${esc(fmt(u.t).slice(11))}${u.hint?' · có thể của '+esc(u.hint):''}</div>`).join('')}`:''}
   <h3>Sau khi dỡ xong</h3><p class="mute">Nếu nghi bốc xếp để nhầm khu, có thể đi quét lại từng khu.</p><button data-act="tozone">Kiểm khu (tùy chọn)</button>`}
+function recvDups(){const cs=zConts();return[...S.boxes.values()].filter(b=>cs.has(b.cont)&&(b.dups||[]).some(d=>d.ctx==='Nhận cont')).map(b=>{const l=b.dups.filter(d=>d.ctx==='Nhận cont');return{b,n:l.length,t:l[l.length-1].t}}).sort((a,b)=>b.t-a.t)}
+function dupsDlg(){const l=recvDups();showDlg(`<h3>Quét trùng (${l.length} kiện)</h3><p class="mute" style="margin-top:-6px">Kiện đã nhận rồi mà quét lại khi nhận cont. Mới nhất ở trên.</p>${l.length?`<div class="kl">${l.map(({b,n,t})=>{const z=zinfo(b.cust);return`<div class="kr" style="grid-template-columns:30px minmax(0,1fr) auto"><span class="sw" style="width:28px;height:28px;font-size:13px;background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span><span class="z" style="color:var(--ink);font-weight:700">${esc(z.nm)} <span class="mute" style="font-weight:400">· kiện ${esc(b.pkg)}</span></span><span class="c">${refHTML(b)}</span></span><span class="s"><span class="tg dup">×${n}</span><br><span class="mute" style="font-weight:400">${esc(fmt(t).slice(11))}</span></span></div>`}).join('')}</div>`:'<p class="mute">Chưa có kiện nào quét trùng.</p>'}<div class="acts"><button data-close>Đóng</button></div>`)}
+let rcust=null,rfil='all',rq='';
+function rBoxes(){const cs=zConts();return boxesOf(rcust).filter(b=>cs.has(b.cont))}
+function renderRCust(){const z=zinfo(rcust),bx=rBoxes(),got=bx.filter(b=>b.st!=='chua').length;
+  V.innerHTML=`<div class="row"><button data-act="rback">← Nhận cont</button></div>
+  <div class="row" style="margin:8px 0;flex-wrap:nowrap"><span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span style="flex:1"><b style="font-size:18px">${esc(z.nm)}</b><br><span class="mute">${esc(rcust)}</span></span></div>
+  <div class="mute">Đã nhận <b style="color:var(--ink)">${got}/${bx.length}</b> kiện · ${new Set(bx.map(b=>b.ref)).size} đơn</div>
+  <input type="search" id="rq" placeholder="Tìm kiện: gõ vài số cuối mã" value="${esc(rq)}" inputmode="text" autocapitalize="characters" autocomplete="off" style="margin-top:8px">
+  <div class="chips" id="rchips"></div><div id="rlist"></div>`;
+  const q=$('#rq');q.oninput=()=>{rq=q.value;rList()};rList()}
+function rList(){const bx=rBoxes(),v=rq.toUpperCase().replace(/\s/g,''),nn=bx.filter(b=>b.st!=='chua').length;
+  $('#rchips').innerHTML=[['all','Tất cả',bx.length],['chua','Chưa nhận',bx.length-nn],['nhan','Đã nhận',nn]].map(([k,l,n])=>`<button data-rfil="${k}" aria-pressed="${!v&&rfil===k}">${l} ${n}</button>`).join('');
+  const show=b=>v?((b.code||b.scan2||'')+' '+b.ref).toUpperCase().includes(v):rfil==='all'||(rfil==='chua'?b.st==='chua':b.st!=='chua');
+  const g={};bx.forEach(b=>(g[b.ref]=g[b.ref]||[]).push(b));
+  const html=Object.entries(g).map(([ref,list])=>{const vis=list.filter(show);if(!vis.length)return'';const o=S.orders.get(ref)||{},d=list.filter(b=>b.st!=='chua').length;
+    return`<div class="kl"><div class="ord"><span><b>${esc(ref)}</b>${o.room?' · '+esc(o.room):''}</span><span>${d}/${list.length}</span></div>${vis.map(b=>{const ok=b.st!=='chua';
+      return`<div class="kr ${b.st==='nhan'?'ok':b.st==='xuat'?'gone':''}"><span class="n">${esc(b.pkg)}</span><span><span class="c">${refHTML(b)}</span><span class="z">${esc(sizeTxt(b))}${tagsHTML(b)}</span></span><span class="s">${b.st==='chua'?'<span style="color:var(--bad)">Chưa nhận</span>':b.st==='xuat'?'Đã xuất':'✓ '+esc(b.rt?fmt(b.rt).slice(11):'Đã nhận')}</span></div>`}).join('')}</div>`}).join('');
+  $('#rlist').innerHTML=html||`<p class="mute">${v?'Không có kiện nào khớp "'+esc(v)+'".':'Không có kiện nào.'}</p>`}
+function zEditList(){const rc=rCusts();if(!rc.length)return'';return`<div class="card"><h3 style="margin-top:0">Số khu, màu, tên đọc to</h3><p class="mute">Khách của cont đang chọn ở Nhận cont (${esc([...zConts()].join(', '))}). Bấm để sửa.</p><button data-act="renum" style="width:100%">Đánh số lại khu 1, 2, 3… cho cont đang chọn</button>${rc.map(x=>{const z=zinfo(x.c);return`<button class="zr card" data-zedit="${esc(x.c)}"><span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span style="flex:1"><b>${esc(z.nm)}</b><br><span class="mute">${esc(x.c)}</span></span></button>`}).join('')}</div>`}
 function ncTable(){const cs=zConts(),m=new Map();for(const b of S.boxes.values())if(b.virt&&cs.has(b.cont)&&b.st!=='xuat'){if(!m.has(b.ref))m.set(b.ref,[]);m.get(b.ref).push(b)}
   if(!m.size)return'';const rows=[...m].sort((a,b)=>zinfo(a[1][0].cust).n-zinfo(b[1][0].cust).n||a[0].localeCompare(b[0]));
   return`<details class="card" ${S.kv.ncOpen?'open':''} data-ncdet><summary><b>Đơn không mã (${rows.length})</b> <span class="mute">giường, cửa… đã nhận / phải nhận</span></summary>${rows.map(([r,bs])=>{const z=zinfo(bs[0].cust),got=bs.filter(b=>b.st==='nhan').length,full=got===bs.length,p=Math.round(got/bs.length*100),au=bs.filter(b=>b.st==='nhan'&&b.auto);
@@ -10751,6 +10792,7 @@ function renderData(){const conts=S.kv.conts||{};const all=[...S.boxes.values()]
   V.innerHTML=`<h2>Dữ liệu</h2>
   <div class="card"><h3 style="margin-top:0">Nạp file Excel container</h3><p class="mute">File 发货清单 Oppein. Nạp lại cùng file không làm mất trạng thái đã quét.</p><label class="btn pri">Chọn file Excel<input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import multiple></label></div>
   ${Object.keys(conts).map(c=>{const b=all.filter(x=>x.cont===c),ch=b.filter(x=>x.st==='chua').length;return`<div class="card"><div class="row"><b class="grow">Cont ${esc(c)}</b><span class="mute">nạp ${esc(fmt(conts[c].at))}</span></div><div class="mute">${b.length} thùng · chưa nhận ${ch} · trong kho ${b.filter(x=>x.st==='nhan').length} · đã xuất ${b.filter(x=>x.st==='xuat').length}</div>${ch?`<button style="margin-top:8px" data-recv="${esc(c)}">Đánh dấu cả cont đã nhận vào kho</button>`:''}<p class="mute" style="margin-bottom:0">Chế độ quét nhận cont: sẽ làm ở bước sau.</p></div>`}).join('')}
+  ${zEditList()}
   <div class="card"><h3 style="margin-top:0">Âm thanh</h3><div class="ctl">${togBtns()}</div></div>
   <div class="card"><h3 style="margin-top:0">File tổng</h3><p class="mute">Trạng thái từng thùng (chưa nhận / đã nhận / đã xuất), tồn kho theo khách, danh sách phiếu.</p><button class="pri" data-act="master" ${all.length?'':'disabled'}>Tải file tổng (.xlsx)</button></div>
   <div class="card"><h3 style="margin-top:0">Sao lưu</h3><p class="mute">Dữ liệu chỉ nằm trong trình duyệt của máy này. Sao lưu cuối mỗi ngày. Nút "Sao lưu lên Drive" mở bảng chia sẻ của điện thoại: chọn Drive (hoặc Zalo) là xong. File .json dùng để khôi phục hoặc chuyển sang máy khác.<br>Lần sao lưu gần nhất: <b>${S.kv.lastBackup?esc(fmt(S.kv.lastBackup)):'chưa có'}</b>${S.kv.dirty?' · <span style="color:var(--bad)">có thay đổi chưa sao lưu</span>':''}</p>
@@ -10781,6 +10823,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(d.manual){const b=S.boxes.get(d.manual),slip=openSlipOf(cur);const note=($('#mnote').value||'').trim()||'Nhập tay';const mc=$('#mcode');if(mc&&mc.value.trim())b.scan2=mc.value.trim().toUpperCase();closeDlg();doShip(b,slip,'tay',note);feedback('ok',`ĐÃ GHI TAY: kiện ${b.pkg}`,note);beep(true);return}
   if(d.unship){unship(S.boxes.get(d.unship));closeDlg();lastId=null;feedback('warn','Đã bỏ thùng khỏi phiếu');rerender();return}
   if(d.zedit)return zEditDlg(d.zedit);
+  if(d.rcust){stopCam();rcust=d.rcust;rfil='all';rq='';render();scrollTo(0,0);return}
+  if(d.rfil){rfil=d.rfil;rq='';const q=$('#rq');if(q)q.value='';rList();return}
   if(d.zsave){const m=Object.assign({},S.kv.zmap);const n=parseInt($('#zn').value)||m[d.zsave].n;m[d.zsave]={n,color:$('#zc').value||m[d.zsave].color,nm:$('#znm').value.trim()||shortName(d.zsave)};kvSet('zmap',m);dirty();closeDlg();render();return}
   if(d.reassign){const b=S.boxes.get(d.reassign)||[...S.boxes.values()].find(x=>String(x.id)===d.reassign);if(b&&b.scan2){const code=b.scan2;b.scan2=null;b.auto=0;b.st='chua';b.rt=null;saveBox(b);addRunk(code,'',true);qMode=false;pendingCode=code;assignDlg(code,'');rerender()}return}
   if(d.rassignref){const r=d.rassignref;closeDlg();recvAssign(null,r);return}
@@ -10808,6 +10852,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     case'speak':kvSet('speak',S.kv.speak===false);render();break;
     case'later':kvSet('later',S.kv.later===false);if(tab==='recv')rerender();else render();break;
     case'pickq':nextWait('');break;
+    case'dups':dupsDlg();break;
+    case'rback':rcust=null;render();scrollTo(0,0);break;
     case'qskip':{closeDlg();const l=(S.kv.runk||[]).slice(),i=l.findIndex(u=>u.raw===pendingCode);if(i>=0){const[u]=l.splice(i,1);l.push(u);kvSet('runk',l)}qMode=false;rerender();break}
     case'zback':stopCam();zcur=null;zsum=false;render();scrollTo(0,0);break;
     case'zdone':stopCam();zcur=null;zsum=true;render();scrollTo(0,0);break;
