@@ -10390,7 +10390,7 @@ async function importFiles(files){
     await put('boxes',ch);await put('orders',res.orders);dirty();
     const conts=Object.assign({},S.kv.conts);conts[res.cont]={at:Date.now(),file:file.name};kvSet('conts',conts);
     const nc=new Set(res.boxes.map(b=>b.cust)).size,nv=res.boxes.filter(b=>b.virt).length;
-    rep.push(`<div class="card"><b>Cont ${esc(res.cont)}</b> <span class="mute">${esc(file.name)}</span><p style="margin:6px 0"><b>${res.boxes.length}</b> thùng (${res.boxes.length-nv} có mã, ${nv} không mã), <b>${res.orders.length}</b> đơn, <b>${nc}</b> khách. ${added} mới, ${kept} đã có (giữ trạng thái).</p>${res.warn.length?`<details><summary class="mute">${res.warn.length} lưu ý</summary><div class="mute">${res.warn.map(w=>`<div>• ${esc(w)}</div>`).join('')}</div></details>`:''}</div>`)}
+    rep.push(`<div class="card"><b>Cont ${esc(lblOf(file.name)||res.cont)}</b> <span class="mute">${esc(lblOf(file.name)?res.cont:'')}</span> <span class="mute">${esc(file.name)}</span><p style="margin:6px 0"><b>${res.boxes.length}</b> thùng (${res.boxes.length-nv} có mã, ${nv} không mã), <b>${res.orders.length}</b> đơn, <b>${nc}</b> khách. ${added} mới, ${kept} đã có (giữ trạng thái).</p>${res.warn.length?`<details><summary class="mute">${res.warn.length} lưu ý</summary><div class="mute">${res.warn.map(w=>`<div>• ${esc(w)}</div>`).join('')}</div></details>`:''}</div>`)}
   await regroup();
   showDlg(`<h3>Đã nạp ${files.length} file</h3>${rep.join('')}${REV.length?`<p style="color:var(--bad)"><b>${REV.length} cặp khách cần xem</b> có thể là cùng một khách: xem ở đầu tab Dữ liệu.</p>`:''}<div class="acts"><button class="pri" data-close>Xong</button></div>`);
   render()}
@@ -10401,6 +10401,8 @@ function boxesOf(cust){return[...S.boxes.values()].filter(b=>b.cust===cust).sort
 function openSlipOf(cust){return[...S.slips.values()].find(s=>s.cust===cust&&!s.end)}
 function newSlipId(){const d=new Date(),k=`${String(d.getFullYear()).slice(2)}${pad(d.getMonth()+1)}${pad(d.getDate())}`;const n=[...S.slips.values()].filter(s=>s.id.includes(k)).length+1;return`PX-${k}-${pad(n)}`}
 const short=c=>c?c.slice(-6):'';
+const lblOf=f=>{const n=String(f||'').replace(/\.xlsx?$/i,'');const m=n.match(/SP\d{2}\.\d{2,4}[A-Z]?/i)||n.match(/(?:^|[^0-9A-Z])(\d{2,4}[A-Z])(?![0-9A-Z])/i);return m?(m[1]||m[0]).toUpperCase():''};
+const cl=c=>{const x=(S.kv.conts||{})[c];return(x&&(x.lbl||lblOf(x.file)))||c};
 
 /* ================= UI state ================= */
 let tab='ship',zcur=null,zsum=false,cur=null,filter='all',lastId=null,custQ='';
@@ -10686,15 +10688,15 @@ function recvBox(b,how){const z=zinfo(b.cust);
   if(b.st==='xuat'){feedback('warn big','Kiện này ĐÃ XUẤT rồi',`Phiếu ${b.slip} · ${b.cust}`);beep(false);say('Kiện đã xuất rồi');return}
   const cs=zConts(),other=!cs.has(b.cont);
   if(b.st==='nhan'){addDup(b,'Nhận cont');showZone(b.cust,`Đã nhận lúc ${fmt(b.rt||b.zt).slice(11)} · trùng ${dupN(b)} lần · kiện ${b.pkg} · ${short(b.code||b.scan2)}`,'','',true);beep('dup');rerender();say('Quét trùng. '+sayName(b.cust));return}
-  if(other){cs.add(b.cont);kvSet('zconts',[...cs]);toast('Đã bật thêm cont '+b.cont,3000);setTimeout(render,50)}
+  if(other){cs.add(b.cont);kvSet('zconts',[...cs]);toast('Đã bật thêm cont '+cl(b.cont),3000);setTimeout(render,50)}
   b.st='nhan';b.rt=Date.now();b.rhow=how;lastId=b.id;saveBox(b);
   const x=rCusts().find(q=>q.c===b.cust);
-  showZone(b.cust,`${how==='tu'?'TỰ GÁN đơn '+b.ref+' (kiện không mã, đổi được ở mục Đơn không mã) · ':''}Kiện ${b.pkg} · ${short(b.code||b.scan2)} · đã nhận ${x?x.got:'?'}/${x?x.tot:'?'}${other?' · cont '+b.cont:''}`);beep(true);say(sayName(b.cust)+(how==='tu'?'. Tự gán':''));rerender()}
+  showZone(b.cust,`${how==='tu'?'TỰ GÁN đơn '+b.ref+' (kiện không mã, đổi được ở mục Đơn không mã) · ':''}Kiện ${b.pkg} · ${short(b.code||b.scan2)} · đã nhận ${x?x.got:'?'}/${x?x.tot:'?'}${other?' · cont '+cl(b.cont):''}`);beep(true);say(sayName(b.cust)+(how==='tu'?'. Tự gán':''));rerender()}
 function zEditDlg(c){const z=zinfo(c);showDlg(`<h3>Khu cho khách</h3><p class="mute">${esc(c)}</p><label>Số khu<input type="text" inputmode="numeric" id="zn" value="${esc(z.n)}"></label><label>Tên đọc to (VD: anh Việt)<input type="text" id="znm" value="${esc(z.nm)}"></label><p>Màu</p><div class="row">${PAL.map(p=>`<label style="cursor:pointer"><input type="radio" name="zcol" value="${p}" ${p===z.color?'checked':''}> <span class="sw" style="background:${p};color:${txtOn(p)}">${esc(z.n)}</span></label>`).join('')}</div><input type="hidden" id="zc" value="${esc(z.color)}"><div class="acts"><button data-close>Hủy</button><button class="pri" data-zsave="${esc(c)}">Lưu</button></div>`)}
 function renderRecv(){
   if(!S.boxes.size){V.innerHTML='<div class="empty"><h2>Chưa có dữ liệu</h2><p class="mute">Nạp file Excel của cont ở tab Dữ liệu trước.</p></div>';return}
   if(!fbHTML){fbHTML='Quét từng kiện khi bốc xuống cont: máy hiện tên khách và đọc to.';fbCls=''}
-  V.innerHTML=`<h2 style="margin-bottom:0">Nhận cont</h2><div class="mute" style="font-size:13px">Cont ${esc([...zConts()].join(', '))} · đổi cont ở tab Dữ liệu</div>${scanHTML()}<div id="dyn">${recvDyn()}</div>`;wireScan();updCamUI();
+  V.innerHTML=`<h2 style="margin-bottom:0">Nhận cont</h2><div class="mute" style="font-size:13px">Cont ${esc([...zConts()].map(cl).join(', '))} · đổi cont ở tab Dữ liệu</div>${scanHTML()}<div id="dyn">${recvDyn()}</div>`;wireScan();updCamUI();
 }
 const togBtns=()=>[['speak','Đọc to',S.kv.speak!==false],['zshow','Số khu & màu',zOn()],['snd','Âm báo',S.kv.snd!==false],['vib','Rung',S.kv.vib!==false],['later','Kiện không mã: chọn đơn sau',S.kv.later!==false]].map(([k,l,on])=>`<button data-act="${k}" class="${on?'dark':''}">${l}: ${on?'BẬT':'TẮT'}</button>`).join('');
 function recvDyn(){const rc=rCusts(),tot=rc.reduce((a,x)=>a+x.tot,0),got=rc.reduce((a,x)=>a+x.got,0),asg=new Set([...S.boxes.values()].filter(b=>b.scan2).map(b=>b.scan2)),unk=(S.kv.runk||[]).filter(u=>!asg.has(u.raw)&&!u.w),wl=waitList();
@@ -10779,7 +10781,7 @@ function zoneBoxDlg(b){if(!b)return;const z=zcur;
   showDlg(`<h3>Kiện ${esc(b.pkg)} · ${esc(b.name)}</h3><p><code>${esc(b.code||b.scan2||'(không mã)')}</code> · đơn ${esc(b.ref)}<br>${b.zone?`Đang ghi ở khu <b>${esc(b.zone)}</b>.`:'Chưa quét thấy ở khu nào.'}</p><div class="acts"><button data-close>Đóng</button><button class="pri" data-zhere="${esc(b.id)}">Thấy ở khu này (ghi tay)</button></div>`)}
 const zl=c=>{const z=zinfo(c);return`Khu ${z.n} · ${z.nm}`};
 const zRow=(b,extra,sx)=>`<button class="box card ${extra||''} ${b.id===lastId?'last':''}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span style="display:block">${esc(b.name)}</span><span class="c">${b.code?`${esc(b.code.slice(0,-6))}<b>${esc(short(b.code))}</b>`:b.scan2?`Mã quét: <b>${esc(b.scan2)}</b>`:'<i>không mã</i>'} · ${esc(b.ref)}</span></span><span class="s" ${sx?'style="color:var(--bad);white-space:normal;max-width:9em;text-align:right"':''}>${dupN(b)?`<span style="color:var(--warn)">trùng ×${dupN(b)}</span><br>`:''}${sx?esc(sx):''}</span></button>`;
-function contChips(){const all=Object.keys(S.kv.conts||{}),cs=zConts();return`<div class="chips">${all.map(c=>`<button data-zcont="${esc(c)}" aria-pressed="${cs.has(c)}">Cont ${esc(c)}</button>`).join('')}</div>`}
+function contChips(){const all=Object.keys(S.kv.conts||{}),cs=zConts();return`<div class="chips">${all.map(c=>`<button data-zcont="${esc(c)}" aria-pressed="${cs.has(c)}">Cont ${esc(cl(c))}</button>`).join('')}</div>`}
 function renderZHome(){
   if(!S.boxes.size){V.innerHTML='<div class="empty"><h2>Chưa có dữ liệu</h2><p class="mute">Nạp file Excel ở tab Dữ liệu trước.</p></div>';return}
   const zs=zCusts().map(z=>({z,...zStats(z)}));const tot=zs.reduce((a,x)=>a+x.exp.length,0),ok=zs.reduce((a,x)=>a+x.ok.length,0),ex=zs.reduce((a,x)=>a+x.extra.length,0);
@@ -10864,7 +10866,7 @@ function renderData(){const conts=S.kv.conts||{};const all=[...S.boxes.values()]
   V.innerHTML=`<h2>Dữ liệu</h2>
   ${REV.length?`<div class="card" style="border:2px solid var(--bad)"><h3 style="margin-top:0">Cần xem <span class="dot">${REV.length}</span></h3><p class="mute" style="margin-top:-4px">Có thể là cùng một khách. Chỗ khác nhau được tô vàng.</p>${REV.map(r=>revCard(r)).join('')}</div>`:''}
   <div class="card"><h3 style="margin-top:0">Nạp file Excel container</h3><p class="mute">File 发货清单 Oppein. Nạp lại cùng file không làm mất trạng thái đã quét.</p><label class="btn pri">Chọn file Excel<input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import multiple></label></div>
-  ${Object.keys(conts).sort((a,b)=>conts[b].at-conts[a].at).map(c=>{const b=all.filter(x=>x.cont===c),ch=b.filter(x=>x.st==='chua').length;return`<div class="card"><div class="row"><b class="grow">Cont ${esc(c)}</b><span class="mute">nạp ${esc(fmt(conts[c].at))}</span></div><div class="mute">${b.length} thùng · chưa nhận ${ch} · trong kho ${b.filter(x=>x.st==='nhan').length} · đã xuất ${b.filter(x=>x.st==='xuat').length}</div><div class="row" style="margin-top:8px"><span class="chips" style="margin:0"><button data-zcont="${esc(c)}" aria-pressed="${cs.has(c)}">${cs.has(c)?'✓ Đang nhận':'Chọn để nhận'}</button></span>${ch?`<button data-recv="${esc(c)}" style="min-height:38px;padding:4px 10px;font-size:14px">Đánh dấu cả cont đã nhận</button>`:''}<button class="danger" data-delcont="${esc(c)}" style="min-height:38px;padding:4px 10px;font-size:14px">Xóa cont</button></div></div>`}).join('')}
+  ${Object.keys(conts).sort((a,b)=>conts[b].at-conts[a].at).map(c=>{const b=all.filter(x=>x.cont===c),ch=b.filter(x=>x.st==='chua').length;return`<div class="card"><div class="row"><b class="grow">Cont ${esc(cl(c))}${cl(c)!==c?` <span class="mute" style="font-weight:400;font-size:13px">${esc(c)}</span>`:''}</b><span class="mute">nạp ${esc(fmt(conts[c].at))}</span></div><div class="mute">${b.length} thùng · chưa nhận ${ch} · trong kho ${b.filter(x=>x.st==='nhan').length} · đã xuất ${b.filter(x=>x.st==='xuat').length}</div><div class="row" style="margin-top:8px"><span class="chips" style="margin:0"><button data-zcont="${esc(c)}" aria-pressed="${cs.has(c)}">${cs.has(c)?'✓ Đang nhận':'Chọn để nhận'}</button></span>${ch?`<button data-recv="${esc(c)}" style="min-height:38px;padding:4px 10px;font-size:14px">Đánh dấu cả cont đã nhận</button>`:''}<button class="danger" data-delcont="${esc(c)}" style="min-height:38px;padding:4px 10px;font-size:14px">Xóa cont</button></div></div>`}).join('')}
   ${invCard()}
   ${groupCard()}
   ${zEditList()}
@@ -10878,9 +10880,10 @@ function renderData(){const conts=S.kv.conts||{};const all=[...S.boxes.values()]
   ${storageOK?'':'<p class="err">Trình duyệt này không cho lưu dữ liệu lâu dài: dữ liệu sẽ mất khi đóng trang.</p>'}`;
   $('#rest').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
   const gq=$('#gq');if(gq){gq.oninput=gList;gList()}}
-function invCard(){const m=new Map(),now=Date.now(),conts=S.kv.conts||{};for(const b of S.boxes.values())if(b.st==='nhan'){let x=m.get(b.cust);if(!x)m.set(b.cust,x={c:b.cust,n:0,t:Infinity});x.n++;const t=b.rt||(conts[b.cont]||{}).at||now;if(t<x.t)x.t=t}
+function invCard(){const m=new Map(),now=Date.now(),conts=S.kv.conts||{},tc={};for(const b of S.boxes.values())if(b.st==='nhan'){let x=m.get(b.cust);if(!x)m.set(b.cust,x={c:b.cust,n:0,t:Infinity,bc:{}});x.n++;x.bc[b.cont]=(x.bc[b.cont]||0)+1;tc[b.cont]=(tc[b.cont]||0)+1;const t=b.rt||(conts[b.cont]||{}).at||now;if(t<x.t)x.t=t}
   const l=[...m.values()].map(x=>Object.assign(x,{d:Math.max(0,Math.floor((now-x.t)/864e5))})).sort((a,b)=>b.d-a.d||b.n-a.n);if(!l.length)return'';
-  return`<details class="card"><summary><b>Tồn kho</b> <span class="mute">${l.reduce((a,x)=>a+x.n,0)} kiện · ${l.length} khách</span></summary><p class="mute" style="margin:6px 0 2px">Mã OP - tên khách - số kiện - số ngày trong kho</p>${l.map(x=>`<div class="inv"><span>${esc(opsTxt(x.c)||'—')} - ${esc(zinfo(x.c).nm)} - ${x.n} kiện</span><b class="d"${x.d>=30?' style="color:var(--bad)"':''}>${x.d} ngày</b></div>`).join('')}</details>`}
+  const by=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`${esc(cl(c))}: ${n}`).join(' · ');
+  return`<details class="card"><summary><b>Tồn kho: ${l.reduce((a,x)=>a+x.n,0)} kiện</b> <span class="mute">(${by(tc)})</span></summary><p class="mute" style="margin:6px 0 2px">Mã OP - tên khách - số kiện (theo cont) - số ngày trong kho</p>${l.map(x=>`<div class="inv"><span>${esc(opsTxt(x.c)||'—')} - ${esc(zinfo(x.c).nm)} - <b>${x.n} kiện</b>${Object.keys(x.bc).length>1||cl(Object.keys(x.bc)[0])?` <span class="mute">(${by(x.bc)})</span>`:''}</span><b class="d"${x.d>=30?' style="color:var(--bad)"':''}>${x.d} ngày</b></div>`).join('')}</details>`}
 const gsel=new Set();
 function groupMembers(){const mem=new Map();for(const[raw,g]of GN){if(!mem.has(g))mem.set(g,[]);mem.get(g).push(raw)}return mem}
 function groupCard(){if(!S.boxes.size)return'';const merged=[...groupMembers()].filter(([g,l])=>l.length>1);
