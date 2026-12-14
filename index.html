@@ -116,6 +116,7 @@ nav.tabs .dot{position:absolute;top:6px;right:10%;margin:0}
 .inv b.d{margin-left:auto;white-space:nowrap}
 .fb .fbacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .fb .fbacts button{min-height:40px;font-size:15px}
+.opbtn{min-height:0;padding:0 6px;font-size:11.5px;font-weight:700;border-radius:5px;background:var(--warnbg);border:1px solid var(--warn);vertical-align:1px}
 .dupbig{background:#ff7a00;color:#fff;border:3px solid #fff;border-radius:10px;padding:6px 14px;font-size:clamp(32px,11vw,56px);line-height:1;font-weight:800;align-self:center;margin-bottom:6px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
 .chips button{min-height:38px;padding:4px 12px;font-size:14px;border-radius:99px}
@@ -10491,10 +10492,12 @@ const namePart=c=>norm(c).replace(/^OP[A-Z]*\.?\d{2,4}\.\d+\s*-?\s*/i,'').replac
 const nkey=c=>{const k=namePart(c).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[đĐ]/g,'d').toLowerCase().replace(/[^a-z0-9]/g,'');return k.length>=4?k:''};
 const lev=(a,b)=>{const m=a.length,n=b.length;let d=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){let p=d[0];d[0]=i;for(let j=1;j<=n;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[n]};
 const pkey=(a,b)=>a<b?a+'\u0001'+b:b+'\u0001'+a;
-let GN=new Map(),GK=new Map(),REV=[],GOPS=new Map(),ROPS=new Map();
+let GN=new Map(),GK=new Map(),REV=[],GOPS=new Map(),ROPS=new Map(),MANU=new Set();
+const mopKey=r=>nkey(r)||'raw:'+r;
 async function regroup(){
   const info=new Map();
   for(const b of S.boxes.values()){if(!b.cust0)b.cust0=b.cust;let x=info.get(b.cust0);if(!x)info.set(b.cust0,x={raw:b.cust0,ops:new Set(),nk:nkey(b.cust0)});const o=opOf(b.room);if(o)x.ops.add(o)}
+  const mop=S.kv.mop||{},manu=new Set();for(const x of info.values())if(!x.ops.size&&mop[mopKey(x.raw)]){x.ops.add(mop[mopKey(x.raw)]);manu.add(x.raw)}MANU=manu;
   const raws=[...info.values()].filter(x=>!/^\(Không rõ/.test(x.raw)).sort((a,b)=>a.raw.localeCompare(b.raw));
   const par=new Map(raws.map(x=>[x.raw,x.raw])),find=r=>{while(par.get(r)!==r){par.set(r,par.get(par.get(r)));r=par.get(r)}return r};
   const kinds=new Map(),edges=[],rev=[],dec=S.kv.cpair||{};
@@ -10527,6 +10530,8 @@ const revFor=c=>REV.filter(r=>GN.get(r.a.raw)===c||GN.get(r.b.raw)===c);
 const revBetween=(c1,c2)=>REV.find(r=>{const a=GN.get(r.a.raw),b=GN.get(r.b.raw);return(a===c1&&b===c2)||(a===c2&&b===c1)});
 async function setPair(k,v){const d=Object.assign({},S.kv.cpair);d[k]=v;kvSet('cpair',d);dirty();await regroup()}
 const opsTxt=c=>[...(GOPS.get(c)||[])].join(' / ');
+const opHTML=r=>{const o=[...(ROPS.get(r)||[])].join(' / ');return o?`<b>${esc(o)}</b>${MANU.has(r)?` <button type="button" class="opbtn" data-setop="${esc(r)}">OP nhập tay ✎</button>`:''}`:`<button type="button" class="opbtn" data-setop="${esc(r)}">chưa có OP ✎</button>`};
+function setOpDlg(r){const cur=MANU.has(r)?[...(ROPS.get(r)||[])][0]:'';showDlg(`<h3>Mã OP cho khách</h3><p><b>${esc(namePart(r)||r)}</b><br><span class="mute">${esc(ordCode(r))}</span></p><p class="mute">Máy nhớ mã này theo tên + địa chỉ khách, dùng cho cả file nạp sau nếu đơn thiếu mã OP. File có mã OP ở cột J thì dùng mã trong file.</p><input type="text" id="opin" value="${esc(cur)}" placeholder="VD: OP25.228" autocapitalize="characters" autocomplete="off"><p class="err" id="operr" hidden>Mã chưa đúng dạng, ví dụ OP25.228</p><div class="acts">${cur?`<button data-opdel="${esc(r)}">Xóa mã nhập tay</button>`:''}<button data-close>Hủy</button><button class="pri" data-opsave="${esc(r)}">Lưu</button></div>`);setTimeout(()=>{const i=$('#opin');if(i)i.focus()},50)}
 const rawLabel=r=>`${[...(ROPS.get(r)||[])].join(' / ')||'chưa có OP'} · ${namePart(r)||r}`;
 const CL=c=>{if(!c)return'';const o=opsTxt(c),np=namePart(String(c).replace(/^OP\d{2}\.[A-Z0-9.]+\s*-\s*/i,''))||c;return`${o||'chưa có OP'} · ${np}`};
 const custCodes=c=>[...GN].filter(([r,g])=>g===c).map(([r])=>ordCode(r)).filter(Boolean).join(', ');
@@ -10853,7 +10858,7 @@ function masterWB(){const wb=XLSX.utils.book_new(),all=[...S.boxes.values()].sor
   XLSX.utils.book_append_sheet(wb,sheet([['Số phiếu','Khách','Bắt đầu','Kết thúc','Số thùng','Lỗi quét','Ghi chú'],...[...S.slips.values()].sort((a,b)=>a.start-b.start).map(s=>[s.id,CL(s.cust),fmt(s.start),s.end?fmt(s.end):'Đang mở',s.items.length,s.errs.length,s.note])],[16,34,17,17,9,9,30]),'Phiếu xuất');
   XLSX.utils.book_append_sheet(wb,sheet([['Khách','Mã thùng','Mã đơn','Kiện số','Tên hàng','Số lần trùng','Các lần quét trùng'],...[...S.boxes.values()].filter(b=>dupN(b)).sort((a,b)=>dupN(b)-dupN(a)).map(b=>[CL(b.cust),b.code||b.scan2||'',b.ref,b.pkg,b.name,dupN(b),b.dups.map(d=>fmt(d.t)+' ('+d.ctx+')').join('; ')])],[34,22,26,7,28,11,80]),'Quét trùng');return wb}
 function stamp(){const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`}
-async function backup(share){const data={app:'kiemhang',v:1,at:Date.now(),boxes:[...S.boxes.values()],orders:[...S.orders.values()],slips:[...S.slips.values()],conts:S.kv.conts||{},zunk:S.kv.zunk||{},zmap:S.kv.zmap||{},runk:S.kv.runk||[],zconts:S.kv.zconts||[],cpair:S.kv.cpair||{}};
+async function backup(share){const data={app:'kiemhang',v:1,at:Date.now(),boxes:[...S.boxes.values()],orders:[...S.orders.values()],slips:[...S.slips.values()],conts:S.kv.conts||{},zunk:S.kv.zunk||{},zmap:S.kv.zmap||{},runk:S.kv.runk||[],zconts:S.kv.zconts||[],cpair:S.kv.cpair||{},mop:S.kv.mop||{}};
   const name=`kiemhang_saoluu_${stamp()}.json`,blob=new Blob([JSON.stringify(data)],{type:'application/json'});let ok=false;
   if(share){const f=new File([blob],name,{type:'application/json'});
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name});ok=true;toast('Đã gửi file sao lưu. Kiểm tra trong Drive.',4000)}catch(e){if(e&&e.name==='AbortError'){toast('Đã hủy');return}}}
@@ -10864,7 +10869,7 @@ async function restore(file){let d;try{d=JSON.parse(await file.text())}catch(e){
   if(!d||d.app!=='kiemhang'||!Array.isArray(d.boxes)){showDlg('<h3>File không hợp lệ</h3><p>Đây không phải file sao lưu của ứng dụng kiểm hàng.</p><div class="acts"><button data-close>Đóng</button></div>');return}
   showDlg(`<h3>Khôi phục bản sao lưu?</h3><p>Bản lúc ${esc(fmt(d.at))}: ${d.boxes.length} thùng, ${d.slips.length} phiếu. <b>Toàn bộ dữ liệu hiện tại trên máy này sẽ bị thay thế.</b></p><div class="acts"><button data-close>Không</button><button class="danger" id="doRestore">Khôi phục</button></div>`);
   $('#doRestore').onclick=async()=>{await clearAll();S.boxes=new Map(d.boxes.map(b=>[b.id,b]));S.orders=new Map((d.orders||[]).map(o=>[o.ref,o]));S.slips=new Map(d.slips.map(s=>[s.id,s]));S.kv={};
-    await put('boxes',d.boxes);await put('orders',d.orders||[]);await put('slips',d.slips);kvSet('conts',d.conts||{});kvSet('zunk',d.zunk||{});kvSet('zmap',d.zmap||{});kvSet('runk',d.runk||[]);kvSet('zconts',d.zconts||[]);kvSet('dirty',0);kvSet('lastBackup',d.at);if(d.cpair)kvSet('cpair',d.cpair);await regroup();closeDlg();cur=null;render();toast('Đã khôi phục')}}
+    await put('boxes',d.boxes);await put('orders',d.orders||[]);await put('slips',d.slips);kvSet('conts',d.conts||{});kvSet('zunk',d.zunk||{});kvSet('zmap',d.zmap||{});kvSet('runk',d.runk||[]);kvSet('zconts',d.zconts||[]);kvSet('dirty',0);kvSet('lastBackup',d.at);if(d.cpair)kvSet('cpair',d.cpair);if(d.mop)kvSet('mop',d.mop);await regroup();closeDlg();cur=null;render();toast('Đã khôi phục')}}
 function renderData(){const conts=S.kv.conts||{};const all=[...S.boxes.values()],cs=zConts();
   V.innerHTML=`<h2>Dữ liệu</h2>
   ${REV.length?`<div class="card" style="border:2px solid var(--bad)"><h3 style="margin-top:0">Cần xem <span class="dot">${REV.length}</span></h3><p class="mute" style="margin-top:-4px">Có thể là cùng một khách. Chỗ khác nhau được tô vàng.</p>${REV.map(r=>revCard(r)).join('')}</div>`:''}
@@ -10891,10 +10896,10 @@ const gsel=new Set();
 function groupMembers(){const mem=new Map();for(const[raw,g]of GN){if(!mem.has(g))mem.set(g,[]);mem.get(g).push(raw)}return mem}
 function groupCard(){if(!S.boxes.size)return'';const merged=[...groupMembers()].filter(([g,l])=>l.length>1);
   return`<details class="card"${S.kv.gOpen?' open':''} data-gdet><summary><b>Gộp / Tách khách</b> <span class="mute">${merged.length} khách đã gộp</span></summary>
-  ${merged.map(([g,l])=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${esc(CL(g))}</b> <span class="tg auto">${esc(GK.get(g)||'')}</span>${l.map(r=>`<div class="row" style="font-size:13px;margin-top:4px;flex-wrap:nowrap"><span style="flex:1">${esc(rawLabel(r))}<br><span class="mute" style="font-size:11.5px">${esc(ordCode(r))}</span></span><button data-split="${esc(r)}" style="min-height:34px;padding:2px 10px">Tách ra</button></div>`).join('')}</div>`).join('')||'<p class="mute">Chưa có khách nào được gộp.</p>'}
+  ${merged.map(([g,l])=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${esc(CL(g))}</b> <span class="tg auto">${esc(GK.get(g)||'')}</span>${l.map(r=>`<div class="row" style="font-size:13px;margin-top:4px;flex-wrap:nowrap"><span style="flex:1">${opHTML(r)} · ${esc(namePart(r)||r)}<br><span class="mute" style="font-size:11.5px">${esc(ordCode(r))}</span></span><button data-split="${esc(r)}" style="min-height:34px;padding:2px 10px">Tách ra</button></div>`).join('')}</div>`).join('')||'<p class="mute">Chưa có khách nào được gộp.</p>'}
   <p style="margin:12px 0 4px"><b>Gộp tay:</b> chọn 2 khách trở lên rồi bấm Gộp.</p><input type="search" id="gq" placeholder="Lọc theo mã OP hoặc tên khách…"><div id="glist" style="max-height:40vh;overflow:auto;margin-top:6px"></div><button class="pri" data-act="gmerge" style="width:100%;margin-top:8px">Gộp các khách đã chọn</button></details>`}
 function gList(){const v=($('#gq').value||'').toLowerCase(),raws=[...GN.keys()].filter(r=>!/^\(Không rõ/.test(r)&&(!v||(rawLabel(r)+' '+r).toLowerCase().includes(v))).sort((a,b)=>rawLabel(a).localeCompare(rawLabel(b),'vi'));
-  $('#glist').innerHTML=raws.map(r=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 2px;border-bottom:1px solid var(--line);font-size:13px"><input type="checkbox" data-gsel="${esc(r)}" ${gsel.has(r)?'checked':''} style="margin-top:3px"><span><b>${esc(rawLabel(r))}</b><br><span class="mute" style="font-size:11.5px">${esc(ordCode(r))}${GN.get(r)!==r?` · đã gộp vào ${esc(CL(GN.get(r)))}`:''}</span></span></label>`).join('')||'<p class="mute">Không có khách nào.</p>'}
+  $('#glist').innerHTML=raws.map(r=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 2px;border-bottom:1px solid var(--line);font-size:13px"><input type="checkbox" data-gsel="${esc(r)}" ${gsel.has(r)?'checked':''} style="margin-top:3px"><span>${opHTML(r)} · <b>${esc(namePart(r)||r)}</b><br><span class="mute" style="font-size:11.5px">${esc(ordCode(r))}${GN.get(r)!==r?` · đã gộp vào ${esc(CL(GN.get(r)))}`:''}</span></span></label>`).join('')||'<p class="mute">Không có khách nào.</p>'}
 let instEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(tab==='data')render()});
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!inClaude&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 function installCard(){if(inClaude)return'';const st=matchMedia('(display-mode: standalone)').matches;return`<div class="card"><h3 style="margin-top:0">Cài lên màn hình chính</h3>${st?'<p class="mute">Đang chạy như ứng dụng đã cài. Mở được cả khi mất mạng.</p>':instEvt?'<p class="mute">Có biểu tượng như ứng dụng, mở được cả khi mất mạng.</p><button class="pri" data-act="install">Cài ứng dụng</button>':'<p class="mute">Trên Chrome: bấm ⋮ → "Thêm vào màn hình chính" (hoặc "Cài đặt ứng dụng"). Sau khi cài, mở được cả khi mất mạng.</p>'}</div>`}
@@ -10921,6 +10926,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(d.manual){const b=S.boxes.get(d.manual),slip=openSlipOf(cur);const note=($('#mnote').value||'').trim()||'Nhập tay';const mc=$('#mcode');if(mc&&mc.value.trim())b.scan2=mc.value.trim().toUpperCase();closeDlg();doShip(b,slip,'tay',note);feedback('ok',`ĐÃ GHI TAY: kiện ${b.pkg}`,note);beep(true);return}
   if(d.unship){unship(S.boxes.get(d.unship));closeDlg();lastId=null;feedback('warn','Đã bỏ thùng khỏi phiếu');rerender();return}
   if(d.zedit)return zEditDlg(d.zedit);
+  if(d.setop){e.preventDefault();return setOpDlg(d.setop)}
+  if(d.opsave||d.opdel){const r=d.opsave||d.opdel,m=Object.assign({},S.kv.mop);if(d.opsave){const v=$('#opin').value.trim(),o=opOf(v)||opOf('OP'+v);if(!o){$('#operr').hidden=false;return}m[mopKey(r)]=o}else delete m[mopKey(r)];kvSet('mop',m);dirty();await regroup();closeDlg();render();toast(d.opsave?'Đã lưu mã OP':'Đã xóa mã nhập tay',3000);return}
   if(d.pmerge){await setPair(d.pmerge,'merge');closeDlg();const b=d.then&&S.boxes.get(d.then);render();if(b&&tab==='ship'){pickBox(b,'go')}else toast('Đã gộp khách',3000);return}
   if(d.pno){await setPair(d.pno,'no');const b=d.nobox&&S.boxes.get(d.nobox);render();if(b&&tab==='ship'){const slip=openSlipOf(cur);if(slip)wrongCust(slip,b.code||b.scan2||b.id,b.cust,`đơn ${b.ref} · kiện ${b.pkg}`)}else toast('Đã ghi: không phải cùng khách',3000);return}
   if(d.split){const g=GN.get(d.split),others=[...GN].filter(([r,x])=>x===g&&r!==d.split).map(([r])=>r);const c=Object.assign({},S.kv.cpair);others.forEach(o=>c[pkey(d.split,o)]='no');kvSet('cpair',c);dirty();await regroup();render();toast('Đã tách khách',3000);return}
