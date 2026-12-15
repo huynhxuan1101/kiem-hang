@@ -10496,8 +10496,8 @@ let fbSt=null;let fbHTML='Sẵn sàng. Bật camera, chụp ảnh mã hoặc gõ
 function feedback(cls,msg,sub){fbCls=cls;fbHTML=esc(msg)+(sub?`<small>${esc(sub)}</small>`:'');const f=$('#fb');fbSt=null;if(f){f.style.background='';f.style.color='';f.className='fb '+cls;f.innerHTML=fbHTML;f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}}
 let ac;
 function beep(k){if(k===true)k='ok';if(k===false)k='bad';if(S.kv.snd!==false)try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;const tone=(f,s,d)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(ac.destination);o.start(t+s);o.stop(t+s+d)};
-  if(k==='ok')tone(1400,0,.12);else if(k==='dup'){tone(880,0,.08);tone(880,.14,.08)}else{tone(320,0,.25);tone(240,.3,.35)}}catch(e){}
-  if(S.kv.vib!==false)try{navigator.vibrate&&navigator.vibrate(k==='ok'?60:k==='dup'?[50,60,50]:[300,100,300])}catch(e){}}
+  if(k==='ok')tone(1400,0,.12);else if(k==='dup'){tone(880,0,.08);tone(880,.14,.08)}else if(k==='nc'){tone(1000,0,.1);tone(1400,.13,.1)}else if(k==='nb'){tone(600,0,.07);tone(600,.11,.07);tone(600,.22,.07)}else{tone(320,0,.25);tone(240,.3,.35)}}catch(e){}
+  if(S.kv.vib!==false)try{navigator.vibrate&&navigator.vibrate(k==='ok'?60:k==='dup'?[50,60,50]:k==='nc'?[60,80,60]:k==='nb'?[80,50,80,50,80]:[300,100,300])}catch(e){}}
 function addDup(b,ctx){b.dups=(b.dups||[]).concat({t:Date.now(),ctx}).slice(-20);saveBox(b)}
 const dupN=b=>(b.dups||[]).length;
 const sizeTxt=b=>b.size?String(b.size).replace(/[×*]/g,'x')+' (mm)':'';
@@ -10595,6 +10595,11 @@ function resolve(raw){const idx=codeIdx();const s=norm(raw).toUpperCase();
   for(const [k,b] of idx)if(k.length>=10&&s.includes(k))return{box:b,code:k};
   const lone=(s.match(/\d{6,}-\d+/)||[])[0];return{code:lone||s}}
 const recent=new Map();
+/* mã không phải tem kiện: mã vạch sản phẩm (EAN/UPC) hoặc QR dạng link */
+const notBox=raw=>{const t=norm(raw);if(/^https?:|:\/\/|^www\./i.test(t))return'mã QR dạng link';const d=t.replace(/\s/g,'');if(/^(\d{8}|\d{12,14})$/.test(d))return'mã vạch sản phẩm';return''};
+const boxLike=c=>/^P[0-9A-Z]{17}$/.test(c)||/^\d{6,}-\d+$/.test(c);
+function notBoxFb(raw,kind,slip){if(slip){slip.errs.push({t:Date.now(),raw:String(raw).slice(0,120),msg:'Không phải tem kiện ('+kind+')'});saveSlip(slip)}
+  feedback('warn big','KHÔNG PHẢI TEM KIỆN',`${String(raw).slice(0,40)} là ${kind}. Quét mã QR trên tem trắng, hoặc gõ đuôi REF + số kiện.`);beep('nb');say('Không phải tem kiện');rerender()}
 function handleScan(raw,how){
   if(tab==='zone')return zoneScan(raw,how);
   if(tab==='recv')return recvScan(raw,how);
@@ -10602,6 +10607,7 @@ function handleScan(raw,how){
   const r=resolve(raw),key=r.code,now=Date.now();
   if((how==='quet')&&recent.has(key)&&now-recent.get(key)<2500)return;recent.set(key,now);
   if(r.box)return pickBox(r.box,how,raw);
+  {const nb=notBox(raw);if(nb)return notBoxFb(raw,nb,slip)}
   const code=r.code;
   if(/^\d{6,}-\d+$/.test(code)){const pre=code.split('-')[0],kn=PREF().get(pre);
     if(kn){return err(slip,raw,`Mã lạ ${code}: cùng nhóm với đơn ${kn.ref} (${kn.cust}) nhưng không có trong danh sách`)}
@@ -10614,9 +10620,9 @@ function handleScan(raw,how){
       feedback('ok',`ĐÚNG: thùng không mã (家配) · nhóm ${pre}: ${n} thùng`,`Gán cho: ${b.name} · đơn ${b.ref} (${boxesOf(cur).filter(x=>x.virt&&x.ref===b.ref&&x.st==='xuat').length}/${tot})`);beep(true);return}}
   const sU=norm(raw).toUpperCase(),refHit=[...S.orders.keys()].find(k=>k.length>=10&&sU.includes(k));
   if(refHit&&S.orders.get(refHit).cust!==cur)return wrongCust(slip,raw,S.orders.get(refHit).cust,`đơn ${refHit}`);
-  if(/\d{6,}/.test(code)&&code.length>=8){const free=boxesOf(cur).filter(b=>b.virt&&!b.scan2&&b.st!=='xuat'&&!String(b.vk).startsWith('jp')&&(!refHit||b.ref===refHit));
+  if(boxLike(code)){const free=boxesOf(cur).filter(b=>b.virt&&!b.scan2&&b.st!=='xuat'&&!String(b.vk).startsWith('jp')&&(!refHit||b.ref===refHit));
     if(free.length){const b=free[0];b.scan2=code;doShip(b,slip,how);const tot=boxesOf(cur).filter(x=>x.ref===b.ref),dn=tot.filter(x=>x.st==='xuat').length;
-      feedback('ok',`ĐÃ TÍNH: đơn ${b.ref} (${dn}/${tot.length})`,'File không có mã từng thùng nên chỉ đếm số kiện, không kiểm được đúng khách. Còn thiếu '+boxesOf(cur).filter(x=>x.st!=='xuat').length+' thùng.');beep(true);return}}
+      feedback('warn',`ĐÃ TÍNH (không kiểm được): đơn ${b.ref} (${dn}/${tot.length})`,'Kiện không có mã trong file nên chỉ đếm số kiện, không kiểm được đúng khách. Nhìn tên trên tem. Còn thiếu '+boxesOf(cur).filter(x=>x.st!=='xuat').length+' thùng.');beep('nc');return}}
   err(slip,raw,`Mã ${code} không có trong danh sách hàng`)}
 function wrongCust(slip,raw,c,det){const nm=zinfo(c).nm;slip.errs.push({t:Date.now(),raw:String(raw).slice(0,120),msg:`Thùng của KHÁCH KHÁC: ${CL(c)} · ${det}`});saveSlip(slip);
   feedback('bad big','SAI KHÁCH: '+nm,`Thùng của ${CL(c)} · ${det}. Không tính vào phiếu.`);beep(false);say('Sai khách, '+nm);rerender()}
@@ -10683,13 +10689,14 @@ let pendingCode='';
 function recvScan(raw,how){const r=resolve(raw),key=r.code,now=Date.now();
   if(how==='quet'&&recent.has(key)&&now-recent.get(key)<2500)return;recent.set(key,now);
   if(r.box)return recvBox(r.box,how);
+  {const nb=notBox(raw);if(nb)return notBoxFb(raw,nb)}
   const code=r.code,sU=norm(raw).toUpperCase(),refHit=[...S.orders.keys()].find(k=>k.length>=10&&sU.includes(k));
   if(refHit){const c=S.orders.get(refHit).cust;const cs=zConts();const b=[...S.boxes.values()].find(x=>x.ref===refHit&&x.virt&&!x.scan2&&x.st==='chua');if(b){b.scan2=code;return recvBox(b,how)}}
   if(/^\d{6,}-\d+$/.test(code)){const kn=PREF().get(code.split('-')[0]);if(kn){addRunk(code,kn.cust);showZone(kn.cust,`Mã lạ ${code}, cùng nhóm với đơn ${kn.ref}. Kiểm tra lại!`);say('Mã lạ. Có thể của '+sayName(kn.cust));return}}
   const freeAll=[...S.boxes.values()].filter(b=>b.virt&&!b.scan2&&b.st==='chua');
   if(/^\d{6,}-\d+$/.test(code)){const pre=code.split('-')[0],same=[...S.boxes.values()].find(x=>x.virt&&x.scan2&&x.scan2.startsWith(pre+'-'));
     if(same){const b=freeAll.find(x=>x.ref===same.ref&&x.vk===same.vk)||freeAll.find(x=>x.ref===same.ref);if(b){b.scan2=code;return recvBox(b,how)}}}
-  if(freeAll.length&&/\d{6,}/.test(code)&&code.length>=8){
+  if(freeAll.length&&boxLike(code)){
     {const jp=/^\d{6,}-\d+$/.test(code),cs=zConts(),cand=freeAll.filter(b=>String(b.vk).startsWith('jp')===jp),rs=new Set(cand.map(b=>b.ref));
       if(rs.size===1){const b=cand[0];b.scan2=code;b.auto=1;kvSet('runk',(S.kv.runk||[]).filter(u=>u.raw!==code));return recvBox(b,'tu')}}
     if(S.kv.later!==false){addRunk(code,'',true,mkThumb());feedback('warn big','KIỆN KHÔNG MÃ · ĐỂ RIÊNG',`${code} · dỡ xong bấm "Chọn đơn" ở dưới`);beep('dup');say('Kiện không mã. Để riêng');rerender();return}
@@ -10793,12 +10800,13 @@ function zoneScan(raw,how){const z=zcur;if(!z)return;
   const r=resolve(raw),key=r.code,now=Date.now();
   if(how==='quet'&&recent.has(key)&&now-recent.get(key)<2500)return;recent.set(key,now);
   if(r.box)return zoneBox(r.box,how,raw);
+  {const nb=notBox(raw);if(nb)return notBoxFb(raw,nb)}
   const code=r.code,sU=norm(raw).toUpperCase();
   const refHit=[...S.orders.keys()].find(k=>k.length>=10&&sU.includes(k));
   if(refHit&&S.orders.get(refHit).cust!==z){showZone(S.orders.get(refHit).cust,`Đơn ${refHit}`,'','SAI KHU! CHUYỂN SANG');beep(false);return}
   let pre='';if(/^\d{6,}-\d+$/.test(code)){pre=code.split('-')[0];const kn=PREF().get(pre);
     if(kn){addUnk(z,code);return zbad(`Mã lạ ${code}`,`Cùng nhóm với đơn ${kn.ref}: có thể là kiện của ${kn.cust}`)}}
-  if(/\d{6,}/.test(code)&&code.length>=8){const cs=zConts();
+  if(boxLike(code)){const cs=zConts();
     const free=[...S.boxes.values()].filter(b=>b.cust===z&&b.virt&&!b.scan2&&b.st!=='xuat'&&cs.has(b.cont)&&(!refHit||b.ref===refHit));
     let b=null;
     if(pre){const jp=free.filter(x=>String(x.vk).startsWith('jp'));if(jp.length){const same=[...S.boxes.values()].find(x=>x.cust===z&&x.scan2&&x.scan2.startsWith(pre+'-'));const used=new Set([...S.boxes.values()].filter(x=>x.cust===z&&x.virt&&x.scan2).map(x=>x.ref+'|'+x.vk));b=(same&&jp.find(x=>x.ref===same.ref&&x.vk===same.vk))||jp.find(x=>!used.has(x.ref+'|'+x.vk))||jp[0]}}
