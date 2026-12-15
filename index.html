@@ -10429,7 +10429,7 @@ const V=$('#view');
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{stopCam();tab=b.dataset.tab;fbHTML='';fbCls='';fbSt=null;if(tab!=='ship')cur=null;rcust=null;if(tab!=='zone'){zcur=null;zsum=false}render();scrollTo(0,0)});
 function setTabs(){document.querySelectorAll('nav.tabs button').forEach(b=>{b.setAttribute('aria-current',b.dataset.tab===(tab==='zone'?'recv':tab));if(b.dataset.tab==='data'){const d=b.querySelector('.dot');if(d)d.remove();if(REV.length)b.insertAdjacentHTML('beforeend',`<span class="dot">${REV.length}</span>`)}})}
 
-function backupBanner(){const d=S.kv.dirty,el=$('#bk');
+function backupBanner(){const d=S.kv.dirty,el=$('#bk');el.innerHTML='';return;/* Huynh 15/12: tự sao lưu khi cần, không hiện nhắc */
   if(!d||!S.boxes.size){el.innerHTML='';return}
   const old=dayKey(d)<dayKey(Date.now()),late=new Date().getHours()>=16;
   if(old)el.innerHTML=`<div class="banner red"><span class="grow">Dữ liệu từ ${esc(fmt(d).slice(0,10))} chưa được sao lưu.</span><button class="dark" data-act="backupShare">Sao lưu lên Drive</button></div>`;
