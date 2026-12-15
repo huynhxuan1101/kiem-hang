@@ -77,7 +77,7 @@ nav.tabs button[aria-current=true]{color:var(--acc);font-weight:700;box-shadow:i
 .sug{position:absolute;left:0;right:0;top:100%;z-index:25;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-height:46vh;overflow:auto}
 .sug button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:400}
 .sug button b{font-family:ui-monospace,Menlo,monospace}
-.ord{margin:14px 0 4px;font-size:14px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.conth{margin:18px 0 0;padding:6px 10px;border-radius:8px;background:#111;color:#fff;font-weight:700;font-size:14px;display:flex;justify-content:space-between}.ord{margin:14px 0 4px;font-size:14px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}
 .ord b{color:var(--ink)}
 .box{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;padding:8px 10px;margin:4px 0;font-weight:400;border-left:6px solid var(--line)}
 .box .n{font-weight:700;font-size:15px;text-align:center}
@@ -10414,6 +10414,17 @@ async function importFiles(files){
   render()}
 
 /* ================= derived ================= */
+const contStat=bx=>{const m=new Map(),cs=S.kv.conts||{};for(const b of bx){let x=m.get(b.cont);if(!x)m.set(b.cont,x={c:b.cont,n:0,out:0});x.n++;if(b.st==='xuat')x.out++}return[...m.values()].sort((a,b)=>((cs[a.c]||{}).at||0)-((cs[b.c]||{}).at||0))};
+function histDlg(b){if(!b)return;const n=[...S.boxes.values()].filter(x=>x.ref===b.ref).length,keys=[b.code,b.scan2].filter(Boolean).map(tN),rf=tN(b.ref);
+  const sl=b.slip&&S.slips.get(b.slip),errs=[];for(const s of S.slips.values())for(const e of s.errs||[]){const r=tN(e.raw);if(keys.some(k=>k.length>=6&&r.includes(k))||(rf.length>=10&&r.includes(rf)))errs.push({s,e})}
+  errs.sort((a,b)=>a.e.t-b.e.t);const L=(k,v)=>`<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)"><span class="mute" style="min-width:86px">${k}</span><span style="flex:1">${v}</span></div>`;
+  showDlg(`<h3>Lịch sử kiện ${esc(b.pkg)}/${n}</h3><p style="margin:0 0 6px"><b>${esc(CL(b.cust))}</b><br><span style="font-family:ui-monospace,Menlo,monospace;font-size:13px">${refHTML(b)}</span></p>
+  ${L('Hàng',esc(b.name||''))}${L('Kích thước',esc(sizeTxt(b)||'—')+(b.gw?` · ${esc(b.gw)} kg`:''))}${L('Cont',esc(clx(b.cont)))}${L('Mã QR',esc(b.code||b.scan2||'(không mã)'))}
+  ${L('Nhận',b.st==='chua'?'<b>Chưa quét nhận</b>':`${esc(fmt(b.rt)||'đã nhận')}${b.rhow?' · '+esc(HOW[b.rhow]||b.rhow):''}`)}
+  ${L('Xuất',b.st==='xuat'?`<b>${esc(b.slip||'')}</b> · ${esc(fmt(b.t))} · ${esc(HOW[b.how]||b.how||'')}${sl&&sl.cust!==b.cust?`<br><b style="color:var(--bad)">Phiếu này của khách khác: ${esc(CL(sl.cust))}</b>`:''}${b.note?'<br>'+esc(b.note):''}`:'<b>Chưa xuất</b>')}
+  ${b.dups&&b.dups.length?L('Quét trùng',b.dups.map(d=>esc(fmt(d.t)+(d.ctx?' · '+d.ctx:''))).join('<br>')):''}
+  ${L('Quét lỗi',errs.length?errs.map(({s,e})=>`${esc(fmt(e.t))} · phiếu <b>${esc(s.id)}</b> (${esc(CL(s.cust))})<br><span class="mute">${esc(e.msg)}</span>`).join('<br>'):'<span class="mute">Không có</span>')}
+  <div class="acts"><button data-close>Đóng</button></div>`)}
 function customers(){const m=new Map();for(const b of S.boxes.values()){let c=m.get(b.cust);if(!c)m.set(b.cust,c={name:b.cust,tot:0,out:0,refs:new Set(),conts:new Set()});c.tot++;if(b.st==='xuat')c.out++;c.refs.add(b.ref);c.conts.add(b.cont)}return[...m.values()]}
 function boxesOf(cust){return[...S.boxes.values()].filter(b=>b.cust===cust).sort((a,b)=>a.ref<b.ref?-1:a.ref>b.ref?1:(a.pkg-b.pkg)||0)}
 function openSlipOf(cust){return[...S.slips.values()].find(s=>s.cust===cust&&!s.end)}
@@ -10450,8 +10461,12 @@ function renderHome(){
   V.innerHTML=`<h2>Xuất hàng theo khách</h2>
   <div class="stat"><div><b>${all.length}</b><span>Tổng thùng</span></div><div><b>${inn}</b><span>Trong kho</span></div><div><b>${out}</b><span>Đã xuất</span></div></div>
   <input type="search" id="cq" placeholder="Tìm khách…" value="${esc(custQ)}">
-  ${cs.map(c=>{const op=openSlipOf(c.name),p=Math.round(c.out/c.tot*100);return`<button class="cust card" data-cust="${esc(c.name)}"><b>${esc(CL(c.name))}</b><span class="mute">${c.refs.size} đơn · đã xuất ${c.out}/${c.tot} thùng${c.out===c.tot?' · <span style="color:var(--ok)">ĐỦ</span>':''}${op?` · <span style="color:var(--acc)">đang mở ${esc(op.id)}</span>`:''}</span><div class="bar"><i style="width:${p}%"></i></div></button>`}).join('')||'<p class="mute">Không tìm thấy khách.</p>'}`;
-  const q=$('#cq');q.oninput=()=>{custQ=q.value;renderHome();const n=$('#cq');n.focus();n.setSelectionRange(n.value.length,n.value.length)}}
+  <div style="position:relative;margin-top:8px"><input type="search" id="hq" placeholder="Tra lịch sử kiện: gõ đuôi mã đơn + số kiện, vd 2006w1 1"><div id="hsug" class="sug" hidden></div></div>
+  ${cs.map(c=>{const op=openSlipOf(c.name),p=Math.round(c.out/c.tot*100);return`<button class="cust card" data-cust="${esc(c.name)}"><b>${esc(CL(c.name))}</b><span class="mute">${c.refs.size} đơn · đã xuất ${c.out}/${c.tot} thùng${c.out===c.tot?' · <span style="color:var(--ok)">ĐỦ</span>':''}${op?` · <span style="color:var(--acc)">đang mở ${esc(op.id)}</span>`:''}</span>${c.conts.size>1?`<span class="mute" style="display:block;font-size:12.5px">${contStat(boxesOf(c.name)).map(x=>`${esc(cl(x.c))} <b style="color:${x.out===x.n?'var(--ok)':'inherit'}">${x.out}/${x.n}</b>`).join(' · ')}</span>`:''}<div class="bar"><i style="width:${p}%"></i></div></button>`}).join('')||'<p class="mute">Không tìm thấy khách.</p>'}`;
+  const q=$('#cq');q.oninput=()=>{custQ=q.value;renderHome();const n=$('#cq');n.focus();n.setSelectionRange(n.value.length,n.value.length)};
+  const hq=$('#hq'),hs=$('#hsug');hq.oninput=()=>{const v=hq.value.trim();if(v.length<3){hs.hidden=true;return}const all=matchTyped(v),m=all.slice(0,20);hs.hidden=false;
+    hs.innerHTML=m.length?m.map(b=>`<button data-hist="${esc(b.id)}"><span style="font-family:ui-monospace,Menlo,monospace;font-size:13px">${refHTML(b)}</span> · <b>kiện ${esc(b.pkg)}</b><br><span class="mute" style="font-size:13px">${esc(CL(b.cust))} · ${esc(cl(b.cont))} · ${esc(ST[b.st])}</span></button>`).join('')+(all.length>20?`<div class="mute" style="padding:6px 10px">${all.length} kiện khớp, gõ thêm để lọc</div>`:''):'<div class="mute" style="padding:6px 10px">Không có kiện nào khớp</div>'};
+  hs.onclick=e=>{const p=e.target.closest('[data-hist]');if(!p)return;hs.hidden=true;histDlg(S.boxes.get(p.dataset.hist))}}
 
 /* ---------- customer / scanning ---------- */
 function scanHTML(){return`<div class="scan" id="scanBox">
@@ -10485,12 +10500,13 @@ function custDyn(){
   ${Object.keys(jpGroups).length?`<p class="mute">Nhóm mã giường/家配 đã quét: ${Object.entries(jpGroups).map(([g,n])=>`<b>${esc(g)}</b>: ${n} thùng`).join(' · ')}</p>`:''}
   ${slip&&slip.errs.length?`<details class="card"><summary><b style="color:var(--bad)">${slip.errs.length} lần quét lỗi trong phiếu này</b></summary>${slip.errs.slice().reverse().map(e=>`<div class="err">${esc(fmt(e.t).slice(11))} · <code>${esc(e.raw)}</code><br>${esc(e.msg)}</div>`).join('')}</details>`:''}
   <div class="chips">${[['all','Tất cả'],['left','Còn thiếu'],...(slip?[['here','Trong phiếu này']]:[])].map(([k,l])=>`<button data-filter="${k}" aria-pressed="${filter===k}">${l}</button>`).join('')}</div>
-  ${Object.entries(groups).map(([ref,list])=>{const o=S.orders.get(ref)||{},vis=list.filter(show);if(!vis.length)return'';const d=list.filter(b=>b.st==='xuat').length;
-    return`<div class="ord"><span><b>${esc(ref)}</b> · ${esc(o.room||'')}${o.cat?` · ${esc(o.cat)}`:''}</span><span>${d}/${list.length}</span></div>`+vis.map(b=>{
+  ${(()=>{const cst=contStat(bx),ci=new Map(cst.map((x,i)=>[x.c,i]));let lastC=null;return Object.entries(groups).sort((a,b)=>(ci.get(a[1][0].cont)-ci.get(b[1][0].cont))||(a[0]<b[0]?-1:a[0]>b[0]?1:0)).map(([ref,list])=>{const o=S.orders.get(ref)||{},vis=list.filter(show);if(!vis.length)return'';const d=list.filter(b=>b.st==='xuat').length;
+    const c0=list[0].cont,x=cst[ci.get(c0)],hd=c0!==lastC?`<div class="conth"><span>Cont ${esc(cl(c0))}</span><span>${filter==='left'?`còn ${x.n-x.out} kiện`:`đã xuất ${x.out}/${x.n}`}</span></div>`:'';lastC=c0;
+    return hd+`<div class="ord"><span><b>${esc(ref)}</b> · ${esc(o.room||'')}${o.cat?` · ${esc(o.cat)}`:''}</span><span>${d}/${list.length}</span></div>`+vis.map(b=>{
       const inHere=slip&&b.slip===slip.id,cls=['box','card',inHere?'here':b.st==='xuat'?'gone':'',b.virt?'virt':'',b.id===lastId?'last':''].join(' ');
       const code=refHTML(b);
       const s=inHere?'✓ Phiếu này':b.st==='xuat'?esc(b.slip||'Đã xuất'):ST[b.st];
-      return`<button class="${cls}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span class="c" style="display:block">${code}</span><span class="z">${esc(sizeTxt(b))}${tagsHTML(b)}</span></span><span class="s">${s}</span></button>`}).join('')}).join('')}`}
+      return`<button class="${cls}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span class="c" style="display:block">${code}</span><span class="z">${esc(sizeTxt(b))}${tagsHTML(b)}</span></span><span class="s">${s}</span></button>`}).join('')}).join('')})()}`}
 
 let fbSt=null;let fbHTML='Sẵn sàng. Bật camera, chụp ảnh mã hoặc gõ mã.',fbCls='';
 function feedback(cls,msg,sub){fbCls=cls;fbHTML=esc(msg)+(sub?`<small>${esc(sub)}</small>`:'');const f=$('#fb');fbSt=null;if(f){f.style.background='';f.style.color='';f.className='fb '+cls;f.innerHTML=fbHTML;f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}}
@@ -10977,7 +10993,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(d.filter){filter=d.filter;rerender();return}
   if(d.box&&tab==='zone')return zoneBoxDlg(S.boxes.get(d.box));
   if(d.box){const b=S.boxes.get(d.box),slip=openSlipOf(cur);if(!b)return;
-    if(!slip){showDlg(`<h3>Kiện ${esc(b.pkg)} · ${esc(b.name)}</h3><p><code>${esc(b.code||'(không mã)')}</code><br>Đơn ${esc(b.ref)} · ${esc(b.room)}<br>Trạng thái: <b>${esc(ST[b.st])}</b>${b.slip?` · phiếu ${esc(b.slip)} (${esc(fmt(b.t))})`:''}</p><div class="acts"><button data-close>Đóng</button></div>`);return}
+    if(!slip)return histDlg(b);
     if(b.slip===slip.id){showDlg(`<h3>Bỏ thùng khỏi phiếu?</h3><p>Kiện ${esc(b.pkg)} · ${esc(b.name)}<br><code>${esc(b.code||b.scan2||'')}</code></p><div class="acts"><button data-close>Không</button><button class="danger" data-unship="${esc(b.id)}">Bỏ khỏi phiếu</button></div>`);return}
     if(b.st==='xuat'){showDlg(`<h3>Thùng đã xuất</h3><p>Phiếu ${esc(b.slip)} lúc ${esc(fmt(b.t))}.</p><div class="acts"><button data-close>Đóng</button></div>`);return}
     showDlg(`<h3>Xuất bằng tay: kiện ${esc(b.pkg)}</h3><p>${esc(b.name)}<br><code>${esc(b.code||'(không mã)')}</code> · đơn ${esc(b.ref)}</p><label>Ghi chú (vì sao không quét được)<input type="text" id="mnote" placeholder="VD: tem rách, mất tem"></label>${b.virt?'<label>Mã trên thùng (nếu có)<input type="text" id="mcode" placeholder="VD: 26111603266-1"></label>':''}<div class="acts"><button data-close>Hủy</button><button class="pri" data-manual="${esc(b.id)}">Xuất thùng này</button></div>`);return}
