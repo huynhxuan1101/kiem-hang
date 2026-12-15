@@ -121,7 +121,7 @@ nav.tabs .dot{position:absolute;top:6px;right:10%;margin:0}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
 .chips button{min-height:38px;padding:4px 12px;font-size:14px;border-radius:99px}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.err{background:var(--badbg);border-radius:10px;padding:8px 10px;margin:4px 0;font-size:14px}.err:empty{display:none}
+.err{background:var(--badbg);border-radius:10px;padding:8px 10px;margin:4px 0;font-size:14px}.err:empty{display:none}.fb:empty{display:none}
 .endbar{position:fixed;left:0;right:0;bottom:60px;z-index:29;padding:8px 14px;background:linear-gradient(transparent,var(--bg) 30%);display:flex;gap:8px;justify-content:center}
 .endbar[hidden]{display:none}
 .endbar button{flex:1;max-width:440px;min-height:52px;font-size:17px}
@@ -10739,7 +10739,7 @@ function recvBox(b,how){const z=zinfo(b.cust);
 function zEditDlg(c){const z=zinfo(c);showDlg(`<h3>Khu cho khách</h3><p class="mute">${esc(c)}</p><label>Số khu<input type="text" inputmode="numeric" id="zn" value="${esc(z.n)}"></label><label>Tên đọc to (VD: anh Việt)<input type="text" id="znm" value="${esc(z.nm)}"></label><p>Màu</p><div class="row">${PAL.map(p=>`<label style="cursor:pointer"><input type="radio" name="zcol" value="${p}" ${p===z.color?'checked':''}> <span class="sw" style="background:${p};color:${txtOn(p)}">${esc(z.n)}</span></label>`).join('')}</div><input type="hidden" id="zc" value="${esc(z.color)}"><div class="acts"><button data-close>Hủy</button><button class="pri" data-zsave="${esc(c)}">Lưu</button></div>`)}
 function renderRecv(){
   if(!S.boxes.size){V.innerHTML='<div class="empty"><h2>Chưa có dữ liệu</h2><p class="mute">Nạp file Excel của cont ở tab Dữ liệu trước.</p></div>';return}
-  if(!fbHTML){fbHTML='Quét từng kiện khi bốc xuống cont: máy hiện tên khách và đọc to.';fbCls=''}
+  if(!fbHTML)fbCls='';
   V.innerHTML=`<h2 style="margin-bottom:0">Nhận cont</h2><div class="mute" style="font-size:13px">Cont ${esc([...zConts()].map(cl).join(', '))} · đổi cont ở tab Dữ liệu</div>${scanHTML()}<div id="dyn">${recvDyn()}</div>`;wireScan();updCamUI();
 }
 const togBtns=()=>[['speak','Đọc to',S.kv.speak!==false],['zshow','Số khu & màu',zOn()],['snd','Âm báo',S.kv.snd!==false],['vib','Rung',S.kv.vib!==false],['later','Kiện không mã: chọn đơn sau',S.kv.later!==false]].map(([k,l,on])=>`<button data-act="${k}" class="${on?'dark':''}">${l}: ${on?'BẬT':'TẮT'}</button>`).join('');
