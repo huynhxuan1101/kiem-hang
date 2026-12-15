@@ -10866,8 +10866,8 @@ async function closeSlip(){const slip=openSlipOf(cur);slip.note=$('#snote').valu
 function slipWB(s){const items=s.items.map(i=>S.boxes.get(i.id)).filter(Boolean);
   const miss=boxesOf(s.cust).filter(b=>b.st!=='xuat');const wb=XLSX.utils.book_new();
   const head=[['PHIẾU XUẤT HÀNG'],['Số phiếu',s.id],['Khách',CL(s.cust)],['Mã đơn OPHCMC',custCodes(s.cust)],['Bắt đầu',fmt(s.start)],['Kết thúc',fmt(s.end)],['Số thùng xuất',items.length],['Khách còn thiếu (sau phiếu này)',miss.length],['Ghi chú',s.note],[]];
-  const H=['STT','Mã thùng','Mã đơn (合同号)','Phòng / hạng mục','Kiện số','Tên hàng','Kích thước (mm)','KL (kg)','Container','Cách ghi nhận','Giờ','Ghi chú','Số lần quét trùng'];
-  XLSX.utils.book_append_sheet(wb,sheet([...head,H,...items.map((b,i)=>[i+1,b.code||b.scan2||'(không mã)',b.ref,b.room,b.pkg,b.name,b.size,b.gw||'',clx(b.cont),HOW[b.how]||b.how,fmt(b.t),b.note,dupN(b)||''])],[5,22,26,30,7,28,16,8,14,13,17,24]),'Phiếu xuất');
+  const H=['STT','Mã đơn (合同号)','Mã khách','Phòng / hạng mục','Kiện số','Tên hàng','Kích thước (mm)','KL (kg)','Container','Cách ghi nhận','Giờ','Ghi chú','Số lần quét trùng'];
+  XLSX.utils.book_append_sheet(wb,sheet([...head,H,...items.map((b,i)=>[i+1,b.ref,opsTxt(b.cust)||'chưa có OP',b.room,b.pkg,b.name,b.size,b.gw||'',clx(b.cont),HOW[b.how]||b.how,fmt(b.t),b.note,dupN(b)||''])],[5,26,12,30,7,28,16,8,14,13,17,24]),'Phiếu xuất');
   XLSX.utils.book_append_sheet(wb,sheet([['Mã thùng','Mã đơn','Phòng / hạng mục','Kiện số','Tên hàng','Trạng thái'],...miss.map(b=>[b.code||'(không mã)',b.ref,b.room,b.pkg,b.name,ST[b.st]])],[22,26,30,7,28,12]),'Còn thiếu');
   XLSX.utils.book_append_sheet(wb,sheet([['Giờ','Mã quét','Lỗi'],...s.errs.map(e=>[fmt(e.t),e.raw,e.msg])],[17,30,70]),'Lỗi quét');return wb}
 const fnSafe=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').replace(/[^\w.-]+/g,'_').replace(/_+/g,'_').slice(0,40);
@@ -11058,7 +11058,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&camOn)stop
   }catch(e){storageOK=false}
   try{await regroup()}catch(e){console.error(e)}
   render()})();
-window.__KH={parseWB,S,G:()=>({GN,REV,GK}),regroup,masterWB,recvWB};
+window.__KH={parseWB,S,G:()=>({GN,REV,GK}),regroup,masterWB,recvWB,slipWB};
 }
 </script>
 </body>
