@@ -77,7 +77,7 @@ nav.tabs button[aria-current=true]{color:var(--acc);font-weight:700;box-shadow:i
 .sug{position:absolute;left:0;right:0;top:100%;z-index:25;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-height:46vh;overflow:auto}
 .sug button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:400}
 .sug button b{font-family:ui-monospace,Menlo,monospace}
-.conth{margin:18px 0 0;padding:6px 10px;border-radius:8px;background:#111;color:#fff;font-weight:700;font-size:14px;display:flex;justify-content:space-between}.ord{margin:14px 0 4px;font-size:14px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.conth{margin:18px 0 0;padding:6px 10px;border-radius:8px;background:#111;color:#fff;font-weight:700;font-size:14px;display:flex;justify-content:space-between}.ord{margin:14px 0 4px;font-size:14px;color:var(--mute);display:flex;gap:8px;flex-wrap:nowrap;justify-content:space-between}.ord>span:first-child{min-width:0}.ord>span:last-child{white-space:nowrap}
 .ord b{color:var(--ink)}
 .box{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;padding:8px 10px;margin:4px 0;font-weight:400;border-left:6px solid var(--line)}
 .box .n{font-weight:700;font-size:15px;text-align:center}
@@ -10278,7 +10278,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s??'').replace(/\s+/g,' ').trim();
-const custName=s=>norm(s).replace(/[\s\-–]+$/,'').trim();
+const custName=s=>norm(s).replace(/^["'“”]+|["'“”]+$/g,'').replace(/[\s\-–]+$/,'').trim();
 const pad=n=>String(n).padStart(2,'0');
 const fmt=t=>{if(!t)return'';const d=new Date(t);return`${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const dayKey=t=>{const d=new Date(t);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
@@ -10318,6 +10318,8 @@ function sheet(aoa,widths){const ws=XLSX.utils.aoa_to_sheet(aoa);if(widths)ws['!
 const pickCust=(c,p)=>{c=custName(c);p=custName(p);const bad=x=>!x||/^[\/\-]+$/.test(x)||/^[A-Z0-9]{0,3}层$/.test(x);
   if(!bad(c))return c;if(/展厅/.test(p))return'VNHCPA SAMPLE';if(!bad(p))return p;return'(Không rõ khách / hàng lẻ)'};
 const REF_RE=/^[A-Z]{4,}\d{6,}/;
+const ORDC=x=>(custName(x).match(/^OPHC[A-Z]*\.\d{4}\.\d+/i)||[''])[0];
+const CCODE=/^(?:OP\.?\s*\d{2}\s*\.\s*[A-Z]?\d+|(?:OT|O|D)\d{4}\.\d+)/i;
 const OPCELL=/^(?:OP\.?\s*\d{2}\s*\.\s*[A-Z]?\d|OT\d{4}\.\d+$)/i;
 /* file kiểu 268C: cột 户型 chỉ có mã OP, tên khách ở 房间号, mã đơn ở 项目名 */
 const custOf=(cu,proj,room)=>{const c=norm(cu);if(OPCELL.test(c)){const nm=custName(room),pj=custName(proj);return{cust:pickCust([pj,nm].filter(Boolean).join(' - '),proj),room:c+(nm?' · '+nm:'')}}return{cust:pickCust(cu,proj),room:norm(room)}};
@@ -10328,15 +10330,29 @@ function parseWB(wb,fileName){
   /* file kiểu 266C: không có sheet 详细清单, chi tiết nằm ở sheet theo loại hàng (橱柜…) */
   if(!dets.length)dets=N.filter(n=>n!==sTot&&n!==sJp&&rowsOf(wb.Sheets[n]).some(r=>r&&/^REF\s*NO\s*[：:]/i.test(norm(r[0]))));
   if(!dets.length&&!sTot)return parseSimple(wb,fileName);
-  let cont='';const orders=new Map(),warn=[];
+  let cont='';const orders=new Map(),warn=[],lut={},totRows=[];
   if(sTot){let h=-1,col={};
     for(const r0 of rowsOf(wb.Sheets[sTot])){const r=r0||[];
       if(!cont){const m=r.map(norm).join(' ').match(/CONTAINER\s*NO\s*[：:.]?\s*([A-Z]{4}\s?\d{6,7})/i);if(m)cont=m[1].replace(/\s/g,'').toUpperCase()}
-      if(h<0&&r.some(c=>norm(c)==='合同号')){h=1;r.forEach((c,j)=>{const t=norm(c);if(t==='合同号')col.ref=j;else if(t==='项目名')col.proj=j;else if(t==='户型')col.cust=j;else if(t==='房间号')col.room=j;else if(/^product name$/i.test(t))col.prod=j;else if(t==='下单品类')col.cat=j;else if(t.startsWith('数量'))col.qty=j;else if(/^order\s*id$/i.test(t))col.oid=j;else if(/^customer\s*id$/i.test(t))col.cid=j});continue}
-      if(h<0)continue;const ref=norm(r[col.ref]);if(!REF_RE.test(ref))continue;
+      if(h<0&&r.some(c=>norm(c)==='合同号')){h=1;r.forEach((c,j)=>{const t=norm(c);if(t==='合同号')col.ref=j;else if(t==='项目名')col.proj=j;else if(t==='户型')col.cust=j;else if(t==='房间号')col.room=j;else if(/^product name$/i.test(t))col.prod=j;else if(t==='下单品类')col.cat=j;else if(t.startsWith('数量'))col.qty=j;else if(/M[ÃA] KH[ÁA]CH H[ÀA]NG/i.test(t))col.mkh=j;else if(/T[ÊE]N KH[ÁA]CH H[ÀA]NG/i.test(t))col.tkh=j;else if(/^备注/.test(t))col.note=j;else if(/^order\s*id$/i.test(t))col.oid=j;else if(/^customer\s*id$/i.test(t))col.cid=j});continue}
+      if(h<0)continue;let ref=norm(r[col.ref]);const odd=!REF_RE.test(ref);if(odd&&!(/^VN[A-Z]+\s+\S/.test(ref)&&Number(r[col.qty])>0))continue;
+      totRows.push(r);
+      /* bảng phụ (cột sau 备注, vd 289C N/O/P): mã đơn OPHCMC → mã khách + tên, KHÔNG thẳng hàng với dòng → tra theo mã đơn */
+      const sc=Math.max(...Object.values(col))+1;for(let j=sc;j<r.length-1;j++){const k=norm(r[j]).toUpperCase();if(/^OPHC[A-Z]*\.\d{4}\.\d+$/.test(k)&&!lut[k]){const op=norm(r[j+1]),nm=custName(r[j+2]);if(CCODE.test(op)||nm)lut[k]={op:CCODE.test(op)?op:'',nm}}}
       const cx=custOf(r[col.cust],r[col.proj],r[col.room]);
+      if(odd&&/^[\/\-\s]*$/.test(norm(r[col.cust]))){cx.cust='VNHCPA SAMPLE';cx.room=norm(r[col.prod])}
+      /* file 316C: cột MÃ KHÁCH HÀNG + TÊN KHÁCH HÀNG thẳng hàng với dòng; cột Product name chứa mã đơn OPHCMC */
+      const oc=ORDC(r[col.cust])||ORDC(r[col.proj])||ORDC(r[col.prod]);
+      const rx=col.mkh!=null?{op:norm(r[col.mkh]),nm:col.tkh!=null?custName(r[col.tkh]):'',oc:ORDC(r[col.prod])||oc}:null;
+      if(rx&&rx.oc&&!lut[rx.oc.toUpperCase()])lut[rx.oc.toUpperCase()]=rx;
+      cx.op=rx&&CCODE.test(rx.op)?rx.op:'';cx.oc=(rx&&rx.oc)||oc;cx.raw=norm(r[col.cust]);
       /* cột phụ ORDER ID / Customer ID: chỉ tin khi ORDER ID khớp mã đơn của chính dòng đó (file 280C bị lệch dòng) */
-      if(col.oid!=null&&col.cid!=null&&!opOf(cx.room)){const oid=norm(r[col.oid]),cid=norm(r[col.cid]);if(oid&&OPCELL.test(cid)&&[r[col.proj],r[col.cust]].some(x=>ordCode(norm(x))===oid))cx.room=cid+' · '+cx.room}orders.set(ref,{ref,cust:cx.cust,room:cx.room,prod:norm(r[col.prod]),cat:norm(r[col.cat]),qty:Number(r[col.qty])||0})}}
+      if(col.oid!=null&&col.cid!=null&&!opOf(cx.room)&&!cx.op){const oid=norm(r[col.oid]),cid=norm(r[col.cid]);if(oid&&OPCELL.test(cid)&&[r[col.proj],r[col.cust]].some(x=>ordCode(norm(x))===oid))cx.room=cid+' · '+cx.room}orders.set(ref,{ref,cust:cx.cust,room:cx.room,prod:norm(r[col.prod]),cat:norm(r[col.cat]),qty:Number(r[col.qty])||0,note:col.note!=null?norm(r[col.note]):'',_cx:cx})}
+    /* gắn mã khách từ cột MÃ KHÁCH HÀNG / bảng phụ */
+    for(const o of orders.values()){const cx=o._cx;delete o._cx;const L=cx.oc&&lut[cx.oc.toUpperCase()];const op=cx.op||(L&&L.op)||'',nm=(L&&L.nm)||'';
+      if(op&&ccOf(o.room)!==ccOf(op))o.room=op+' · '+o.room;
+      /* 户型 chỉ ghi mã OP/phòng (không có mã đơn): dựng lại tên khách = mã đơn + tên trong cột tên khách */
+      if(cx.oc&&nm&&!ORDC(cx.raw)&&OPCELL.test(cx.raw))o.cust=cx.oc.toUpperCase()+' - '+nm}}
   if(!cont)cont=(fileName||'CONT').replace(/\.xlsx?$/i,'').slice(0,30);
   const det=[],hdr={};let C={pkg:2,desc:3,w:4,gw:8,code:10,cn:-1};
   for(const sd of dets){C={pkg:2,desc:3,w:4,gw:8,code:10,cn:-1};for(const r0 of rowsOf(wb.Sheets[sd])){const r=r0||[];const a=norm(r[0]);
@@ -10363,7 +10379,7 @@ function parseWB(wb,fileName){
   jp.forEach((j,k)=>{if(!orders.has(j.ref))orders.set(j.ref,{ref:j.ref,cust:'(Không rõ khách)',room:'家配',prod:'',cat:'家配',qty:0});
     for(let i=1;i<=j.n;i++)vadd(j.ref,`${j.name} (${i}/${j.n})`,'jp'+k)})
   for(const o of orders.values()){const c=cnt[o.ref]||0;
-    if(o.qty>c){warn.push(`Đơn ${o.ref}: 总清单 ghi ${o.qty} kiện, chi tiết chỉ có ${c} mã → thêm ${o.qty-c} kiện không mã`);for(let i=c;i<o.qty;i++)vadd(o.ref,'Kiện không có mã trong danh sách','nocode')}
+    if(o.qty>c){warn.push(`Đơn ${o.ref}: 总清单 ghi ${o.qty} kiện, chi tiết chỉ có ${c} mã → thêm ${o.qty-c} kiện không mã`);for(let i=c;i<o.qty;i++)vadd(o.ref,o.note||'Kiện không có mã trong danh sách','nocode')}
     else if(o.qty&&o.qty<c)warn.push(`Đơn ${o.ref}: 总清单 ghi ${o.qty} kiện nhưng chi tiết có ${c} mã`)}
   for(const b of boxes){const o=orders.get(b.ref);b.cust=o.cust;b.room=o.room;b.cat=o.cat;b.cont=cont;o.cont=cont}
   if(noCodeCol||!dets.length)warn.unshift(`File này KHÔNG có mã QR từng thùng (${boxes.length} kiện, đếm theo đơn). Khi xuất, tem quét không có trong file sẽ được tính vào đơn của khách đang xuất; máy không kiểm được thùng có đúng khách hay không.`);
@@ -10502,7 +10518,7 @@ function custDyn(){
   <div class="chips">${[['all','Tất cả'],['left','Còn thiếu'],...(slip?[['here','Trong phiếu này']]:[])].map(([k,l])=>`<button data-filter="${k}" aria-pressed="${filter===k}">${l}</button>`).join('')}</div>
   ${(()=>{const cst=contStat(bx),ci=new Map(cst.map((x,i)=>[x.c,i]));let lastC=null;return Object.entries(groups).sort((a,b)=>(ci.get(a[1][0].cont)-ci.get(b[1][0].cont))||(a[0]<b[0]?-1:a[0]>b[0]?1:0)).map(([ref,list])=>{const o=S.orders.get(ref)||{},vis=list.filter(show);if(!vis.length)return'';const d=list.filter(b=>b.st==='xuat').length;
     const c0=list[0].cont,x=cst[ci.get(c0)],hd=c0!==lastC?`<div class="conth"><span>Cont ${esc(cl(c0))}</span><span>${filter==='left'?`còn ${x.n-x.out} kiện`:`đã xuất ${x.out}/${x.n}`}</span></div>`:'';lastC=c0;
-    return hd+`<div class="ord"><span><b>${esc(ref)}</b> · ${esc(o.room||'')}${o.cat?` · ${esc(o.cat)}`:''}</span><span>${d}/${list.length}</span></div>`+vis.map(b=>{
+    return hd+`<div class="ord"><span><b>${esc(ref)}</b>${catTxt(ref,o)?' · '+esc(catTxt(ref,o)):''}</span><span>${d}/${list.length}</span></div>`+vis.map(b=>{
       const inHere=slip&&b.slip===slip.id,cls=['box','card',inHere?'here':b.st==='xuat'?'gone':'',b.virt?'virt':'',b.id===lastId?'last':''].join(' ');
       const code=refHTML(b);
       const s=inHere?'✓ Phiếu này':b.st==='xuat'?'✓ '+esc(b.slip||'Đã xuất'):ST[b.st];
@@ -10517,10 +10533,14 @@ function beep(k){if(k===true)k='ok';if(k===false)k='bad';if(S.kv.snd!==false)try
 function addDup(b,ctx){b.dups=(b.dups||[]).concat({t:Date.now(),ctx}).slice(-20);saveBox(b)}
 const dupN=b=>(b.dups||[]).length;
 const sizeTxt=b=>b.size?String(b.size).replace(/[×*]/g,'x')+' (mm)':'';
+const CATV={'橱柜':'Tủ bếp','集成家居':'Tủ áo, nội thất','衣柜':'Tủ áo','木门':'Cửa gỗ, ốp tường','卫浴':'Thiết bị vệ sinh','家配':'Giường, nội thất rời','护墙板':'Ốp tường','装甲门':'Cửa chống trộm'};
+const CATL={C:'橱柜',Y:'集成家居',M:'木门',W:'卫浴',T:'家配',S:'装甲门'};
+const catTxt=(ref,o)=>{let c=norm(o&&o.cat);if(!c){const m=String(ref||'').match(/^[A-Z]{4,}\d{6,}([A-Z])\d/);c=m&&CATL[m[1]]||''}if(!c)return'';const v=CATV[c];return v?`${c} (${v})`:c};
 const refHTML=b=>{const r=String(b.ref||''),i=r.lastIndexOf('-');return i>0?`${esc(r.slice(0,i+1))}<b>${esc(r.slice(i+1))}</b>`:`<b>${esc(r)}</b>`};
 const codeHTML=b=>{const c=b.code||b.scan2||'';return c?`${esc(c.slice(0,-6))}<b>${esc(c.slice(-6))}</b>`:'<i>không mã</i>'};
 /* ---- gộp khách ---- */
-const opOf=t=>{const m=String(t||'').toUpperCase().match(/\bOP\.?\s*(\d{2})\s*\.\s*([A-Z]?\d+(?:\.\d+)?)/);return m?`OP${m[1]}.${m[2]}`:''};
+const opOf=t=>{const u=String(t||'').toUpperCase(),m=u.match(/\bOP\.?\s*(\d{2})\s*\.\s*([A-Z]?\d+(?:\.\d+)?)/),m2=u.match(/(?:^|[^A-Z0-9.])((?:OT|O|D)\d{4}\.\d+)/);if(m&&m2)return u.indexOf(m[0])<u.indexOf(m2[1])?`OP${m[1]}.${m[2]}`:m2[1];return m?`OP${m[1]}.${m[2]}`:m2?m2[1]:''};
+const ccOf=opOf;
 const ordCode=c=>(String(c||'').match(/^OP[A-Z]*\.?\d{2,4}\.\d+/i)||[''])[0];
 const namePart=c=>norm(c).replace(/^OP[A-Z]*\.?\d{2,4}\.\d+\s*-?\s*/i,'').replace(/[\s\-–]+$/,'').trim();
 const nkey=c=>{const k=namePart(c).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[đĐ]/g,'d').toLowerCase().replace(/[^a-z0-9]/g,'');return k.length>=4?k:''};
@@ -10530,7 +10550,7 @@ let GN=new Map(),GK=new Map(),REV=[],GOPS=new Map(),ROPS=new Map(),MANU=new Set(
 const mopKey=r=>nkey(r)||'raw:'+r;
 async function regroup(){
   const info=new Map();
-  for(const b of S.boxes.values()){if(!b.cust0)b.cust0=b.cust;let x=info.get(b.cust0);if(!x)info.set(b.cust0,x={raw:b.cust0,ops:new Set(),nk:nkey(b.cust0)});const o=opOf(b.room);if(o)x.ops.add(o)}
+  for(const b of S.boxes.values()){if(!b.cust0)b.cust0=b.cust;let x=info.get(b.cust0);if(!x)info.set(b.cust0,x={raw:b.cust0,ops:new Set(),nk:nkey(b.cust0),oc:ORDC(b.cust0).toUpperCase()});const o=opOf(b.room);if(o)x.ops.add(o)}
   const mop=S.kv.mop||{},manu=new Set();for(const x of info.values())if(!x.ops.size&&mop[mopKey(x.raw)]){x.ops.add(mop[mopKey(x.raw)]);manu.add(x.raw)}MANU=manu;
   const raws=[...info.values()].filter(x=>!/^\(Không rõ/.test(x.raw)).sort((a,b)=>a.raw.localeCompare(b.raw));
   const par=new Map(raws.map(x=>[x.raw,x.raw])),find=r=>{while(par.get(r)!==r){par.set(r,par.get(par.get(r)));r=par.get(r)}return r};
@@ -10540,6 +10560,7 @@ async function regroup(){
     let near=false;if(nameEq&&bothOp&&!sameOp)near=[...A.ops].some(a=>[...B.ops].some(b=>lev(a,b)<=2));
     if(d==='merge')edges.push([A.raw,B.raw,'tay']);else if(d==='no')continue;
     else if(sameOp&&nameEq)edges.push([A.raw,B.raw,'op']);
+    else if(A.oc&&A.oc===B.oc&&(sameOp||!bothOp))edges.push([A.raw,B.raw,'op']);
     else if(nameEq&&!bothOp)edges.push([A.raw,B.raw,'ten']);
     else if(sameOp)rev.push({k,a:A,b:B,why:'Cùng mã OP, tên/địa chỉ khác'});
     else if(nameEq)rev.push({k,a:A,b:B,why:near?'Cùng tên, mã OP lệch 1–2 ký tự':'Cùng tên, mã OP khác'})}
@@ -10787,7 +10808,7 @@ function rList(){const bx=rBoxes(),v=rq.toUpperCase().replace(/\s/g,''),nn=bx.fi
   const show=b=>v?((b.code||b.scan2||'')+' '+b.ref).toUpperCase().includes(v):rfil==='all'||(rfil==='chua'?b.st==='chua':b.st!=='chua');
   const g={};bx.forEach(b=>(g[b.ref]=g[b.ref]||[]).push(b));
   const html=Object.entries(g).map(([ref,list])=>{const vis=list.filter(show);if(!vis.length)return'';const o=S.orders.get(ref)||{},d=list.filter(b=>b.st!=='chua').length;
-    return`<div class="kl"><div class="ord"><span><b>${esc(ref)}</b>${o.room?' · '+esc(o.room):''}</span><span>${d}/${list.length}</span></div>${vis.map(b=>{const ok=b.st!=='chua';
+    return`<div class="kl"><div class="ord"><span><b>${esc(ref)}</b>${catTxt(ref,o)?' · '+esc(catTxt(ref,o)):''}</span><span>${d}/${list.length}</span></div>${vis.map(b=>{const ok=b.st!=='chua';
       return`<div class="kr ${b.st==='nhan'?'ok':b.st==='xuat'?'gone':''}"${b.st==='nhan'?` data-unrecv="${esc(b.id)}" style="cursor:pointer"`:''}><span class="n">${esc(b.pkg)}</span><span><span class="c">${refHTML(b)}</span><span class="z">${esc(sizeTxt(b))}${tagsHTML(b)}</span></span><span class="s">${b.st==='chua'?'<span style="color:var(--bad)">Chưa nhận</span>':b.st==='xuat'?'Đã xuất':'✓ '+esc(b.rt?fmt(b.rt).slice(11):'Đã nhận')}</span></div>`}).join('')}</div>`}).join('');
   $('#rlist').innerHTML=html?(nn?'<p class="mute" style="margin:6px 0 0">Bấm vào kiện đã nhận nếu cần bỏ nhận (quét nhầm).</p>':'')+html:`<p class="mute">${v?'Không có kiện nào khớp "'+esc(v)+'".':'Không có kiện nào.'}</p>`}
 function zEditList(){const rc=rCusts();if(!rc.length)return'';return`<details class="card"><summary><b>Số khu, màu, tên đọc to</b> <span class="mute">(chỉ dùng khi bật "Số khu & màu")</span></summary><p class="mute">Khách của cont đang chọn ở Nhận cont (${esc([...zConts()].join(', '))}). Bấm để sửa.</p><button data-act="renum" style="width:100%">Đánh số lại khu 1, 2, 3… cho cont đang chọn</button>${rc.map(x=>{const z=zinfo(x.c);return`<button class="zr card" data-zedit="${esc(x.c)}"><span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span><span style="flex:1"><b>${esc(z.nm)}</b><br><span class="mute">${esc(CL(x.c))}</span></span></button>`}).join('')}</details>`}
