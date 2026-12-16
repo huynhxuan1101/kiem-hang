@@ -10326,6 +10326,12 @@ const OPCELL=/^(?:OP\.?\s*\d{2}\s*\.\s*[A-Z]?\d|OT\d{4}\.\d+$)/i;
 /* file kiểu 268C: cột 户型 chỉ có mã OP, tên khách ở 房间号, mã đơn ở 项目名 */
 const custOf=(cu,proj,room)=>{const c=norm(cu);if(OPCELL.test(c)){const nm=custName(room),pj=custName(proj);return{cust:pickCust([pj,nm].filter(Boolean).join(' - '),proj),room:c+(nm?' · '+nm:'')}}return{cust:pickCust(cu,proj),room:norm(room)}};
 function rowsOf(ws){return XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true,blankrows:true})}
+const r2=x=>Math.round(x*100)/100;
+/* kg: kiện nào chưa có GW trong chi tiết (không mã, 家配, file đơn giản) → chia đều phần 毛重 còn lại của đơn theo 总清单 */
+function fillGw(orders,boxes,warn){const by={};for(const b of boxes)(by[b.ref]=by[b.ref]||[]).push(b);let miss=0;
+  for(const [ref,l] of Object.entries(by)){const o=orders.get(ref),z=l.filter(b=>!b.gw);if(!z.length)continue;const rest=(o&&o.gw||0)-l.reduce((t,b)=>t+(b.gw||0),0);
+    if(rest>0.01)z.forEach(b=>b.gw=r2(rest/z.length));else miss+=z.length}
+  if(miss)warn.push(`${miss} kiện không có trọng lượng (kg) trong file → không tính vào tổng kg`)}
 function parseWB(wb,fileName){
   const N=wb.SheetNames,find=re=>N.find(n=>re.test(n));
   const sTot=find(/总清单/),sJp=find(/家配/);let dets=N.filter(n=>/详细清单/.test(n));
@@ -10336,7 +10342,7 @@ function parseWB(wb,fileName){
   if(sTot){let h=-1,col={};
     for(const r0 of rowsOf(wb.Sheets[sTot])){const r=r0||[];
       if(!cont){const m=r.map(norm).join(' ').match(/CONTAINER\s*NO\s*[：:.]?\s*([A-Z]{4}\s?\d{6,7})/i);if(m)cont=m[1].replace(/\s/g,'').toUpperCase()}
-      if(h<0&&r.some(c=>norm(c)==='合同号')){h=1;r.forEach((c,j)=>{const t=norm(c);if(t==='合同号')col.ref=j;else if(t==='项目名')col.proj=j;else if(t==='户型')col.cust=j;else if(t==='房间号')col.room=j;else if(/^product name$/i.test(t))col.prod=j;else if(t==='下单品类')col.cat=j;else if(t.startsWith('数量'))col.qty=j;else if(/M[ÃA] KH[ÁA]CH H[ÀA]NG/i.test(t))col.mkh=j;else if(/T[ÊE]N KH[ÁA]CH H[ÀA]NG/i.test(t))col.tkh=j;else if(/^备注/.test(t))col.note=j;else if(/^order\s*id$/i.test(t))col.oid=j;else if(/^customer\s*id$/i.test(t))col.cid=j});continue}
+      if(h<0&&r.some(c=>norm(c)==='合同号')){h=1;r.forEach((c,j)=>{const t=norm(c);if(t==='合同号')col.ref=j;else if(t==='项目名')col.proj=j;else if(t==='户型')col.cust=j;else if(t==='房间号')col.room=j;else if(/^product name$/i.test(t))col.prod=j;else if(t==='下单品类')col.cat=j;else if(t.startsWith('数量'))col.qty=j;else if(t.startsWith('毛重'))col.gw=j;else if(/M[ÃA] KH[ÁA]CH H[ÀA]NG/i.test(t))col.mkh=j;else if(/T[ÊE]N KH[ÁA]CH H[ÀA]NG/i.test(t))col.tkh=j;else if(/^备注/.test(t))col.note=j;else if(/^order\s*id$/i.test(t))col.oid=j;else if(/^customer\s*id$/i.test(t))col.cid=j});continue}
       if(h<0)continue;let ref=norm(r[col.ref]);const odd=!REF_RE.test(ref);if(odd&&!(/^VN[A-Z]+\s+\S/.test(ref)&&Number(r[col.qty])>0))continue;
       totRows.push(r);
       /* bảng phụ (cột sau 备注, vd 289C N/O/P): mã đơn OPHCMC → mã khách + tên, KHÔNG thẳng hàng với dòng → tra theo mã đơn */
@@ -10349,7 +10355,7 @@ function parseWB(wb,fileName){
       if(rx&&rx.oc&&!lut[rx.oc.toUpperCase()])lut[rx.oc.toUpperCase()]=rx;
       cx.op=rx&&CCODE.test(rx.op)?rx.op:'';cx.oc=(rx&&rx.oc)||oc;cx.raw=norm(r[col.cust]);
       /* cột phụ ORDER ID / Customer ID: chỉ tin khi ORDER ID khớp mã đơn của chính dòng đó (file 280C bị lệch dòng) */
-      if(col.oid!=null&&col.cid!=null&&!opOf(cx.room)&&!cx.op){const oid=norm(r[col.oid]),cid=norm(r[col.cid]);if(oid&&OPCELL.test(cid)&&[r[col.proj],r[col.cust]].some(x=>ordCode(norm(x))===oid))cx.room=cid+' · '+cx.room}orders.set(ref,{ref,cust:cx.cust,room:cx.room,prod:norm(r[col.prod]),cat:norm(r[col.cat]),qty:Number(r[col.qty])||0,note:col.note!=null?norm(r[col.note]):'',_cx:cx})}
+      if(col.oid!=null&&col.cid!=null&&!opOf(cx.room)&&!cx.op){const oid=norm(r[col.oid]),cid=norm(r[col.cid]);if(oid&&OPCELL.test(cid)&&[r[col.proj],r[col.cust]].some(x=>ordCode(norm(x))===oid))cx.room=cid+' · '+cx.room}orders.set(ref,{ref,cust:cx.cust,room:cx.room,prod:norm(r[col.prod]),cat:norm(r[col.cat]),qty:Number(r[col.qty])||0,gw:col.gw!=null?Number(r[col.gw])||0:0,note:col.note!=null?norm(r[col.note]):'',_cx:cx})}
     /* gắn mã khách từ cột MÃ KHÁCH HÀNG / bảng phụ */
     for(const o of orders.values()){const cx=o._cx;delete o._cx;const L=cx.oc&&lut[cx.oc.toUpperCase()];const op=cx.op||(L&&L.op)||'',nm=(L&&L.nm)||'';
       if(op&&ccOf(o.room)!==ccOf(op))o.room=op+' · '+o.room;
@@ -10368,8 +10374,8 @@ function parseWB(wb,fileName){
   const noCodeCol=dets.length&&!det.some(d=>d.code);
   const jp=[];
   if(sJp){let col=null;for(const r0 of rowsOf(wb.Sheets[sJp])){const r=r0||[];
-    if(!col){if(r.some(c=>norm(c)==='合同号')){col={};r.forEach((c,j)=>{const t=norm(c);if(t==='合同号')col.ref=j;else if(t==='货物名称')col.name=j;else if(t==='件数')col.n=j})}continue}
-    const ref=norm(r[col.ref]);if(!REF_RE.test(ref))continue;jp.push({ref,name:norm(r[col.name]),n:Number(r[col.n])||0})}}
+    if(!col){if(r.some(c=>norm(c)==='合同号')){col={};r.forEach((c,j)=>{const t=norm(c);if(t==='合同号')col.ref=j;else if(t==='货物名称')col.name=j;else if(t==='件数')col.n=j;else if(t.startsWith('毛重'))col.gw=j})}continue}
+    const ref=norm(r[col.ref]);if(!REF_RE.test(ref))continue;jp.push({ref,name:norm(r[col.name]),n:Number(r[col.n])||0,gw:col.gw!=null?Number(r[col.gw])||0:0})}}
   for(const [ref,h] of Object.entries(hdr))if(!orders.has(ref)){orders.set(ref,{ref,cust:h.cust||'(Không rõ khách)',room:h.room,prod:'',cat:'',qty:0});warn.push(`Đơn ${ref} có trong 详细清单 nhưng không có trong 总清单`)}
   const boxes=[],seen=new Set(),cnt={};
   const vadd=(ref,name,k,x)=>{cnt[ref]=(cnt[ref]||0)+1;boxes.push(Object.assign({id:`${cont}|${ref}|V${cnt[ref]}`,code:'',ref,pkg:cnt[ref],name,size:'',gw:0,virt:true,vk:k},x||{}))};
@@ -10379,10 +10385,11 @@ function parseWB(wb,fileName){
     if(seen.has(d.code)){warn.push(`Mã ${d.code} bị trùng trong file`);continue}seen.add(d.code);
     cnt[d.ref]=(cnt[d.ref]||0)+1;boxes.push({id:d.code,code:d.code,ref:d.ref,pkg:d.pkg,name:d.name,size:d.size,gw:d.gw,virt:false})}
   jp.forEach((j,k)=>{if(!orders.has(j.ref))orders.set(j.ref,{ref:j.ref,cust:'(Không rõ khách)',room:'家配',prod:'',cat:'家配',qty:0});
-    for(let i=1;i<=j.n;i++)vadd(j.ref,`${j.name} (${i}/${j.n})`,'jp'+k)})
+    for(let i=1;i<=j.n;i++)vadd(j.ref,`${j.name} (${i}/${j.n})`,'jp'+k,j.gw?{gw:r2(j.gw/j.n)}:null)})
   for(const o of orders.values()){const c=cnt[o.ref]||0;
     if(o.qty>c){warn.push(`Đơn ${o.ref}: 总清单 ghi ${o.qty} kiện, chi tiết chỉ có ${c} mã → thêm ${o.qty-c} kiện không mã`);for(let i=c;i<o.qty;i++)vadd(o.ref,o.note||'Kiện không có mã trong danh sách','nocode')}
     else if(o.qty&&o.qty<c)warn.push(`Đơn ${o.ref}: 总清单 ghi ${o.qty} kiện nhưng chi tiết có ${c} mã`)}
+  fillGw(orders,boxes,warn);
   for(const b of boxes){const o=orders.get(b.ref);b.cust=o.cust;b.room=o.room;b.cat=o.cat;b.cont=cont;o.cont=cont}
   if(noCodeCol||!dets.length)warn.unshift(`File này KHÔNG có mã QR từng thùng (${boxes.length} kiện, đếm theo đơn). Khi xuất, tem quét không có trong file sẽ được tính vào đơn của khách đang xuất; máy không kiểm được thùng có đúng khách hay không.`);
   return{cont,orders:[...orders.values()],boxes,warn,noqr:noCodeCol||!dets.length}}
@@ -10391,15 +10398,16 @@ function parseSimple(wb,fileName){
   const orders=new Map(),warn=[],boxes=[];let cont='';
   for(const n of wb.SheetNames){const R=rowsOf(wb.Sheets[n]);let C=null;
     for(const r0 of R){const r=r0||[];
-      const qh=r.findIndex(c=>/^s[ốo] ki[ệe]n|件数|数量/i.test(norm(c)));if(qh>=0&&!r.some(c=>REF_RE.test(norm(c)))){C=C||{};C.qty=qh;continue}
+      const qh=r.findIndex(c=>/^s[ốo] ki[ệe]n|件数|数量/i.test(norm(c)));if(qh>=0&&!r.some(c=>REF_RE.test(norm(c)))){C=C||{};C.qty=qh;const kh=r.findIndex(c=>/^(kg|毛重.*|tr[ọo]ng l[ưu][ợo]ng.*|kh[ốo]i l[ưu][ợo]ng.*)$/i.test(norm(c)));if(kh>=0)C.kg=kh;continue}
       const ri=r.findIndex(c=>REF_RE.test(norm(c))&&/^VN/.test(norm(c)));if(ri<0)continue;
       const ref=norm(r[ri]);const qi=C&&C.qty!=null?C.qty:ri+3;const qty=Math.round(Number(r[qi])||0);
       const proj=norm(r[0]);let cust=custName(r[ri+1]);if(cust&&!/[A-Za-z]/.test(cust)&&/^OP/.test(proj))cust=`${proj} - ${cust}`;
       const sp=r.map(norm).find(x=>/^SP\d{2}\.\d+/i.test(x));if(sp&&!cont)cont=sp.toUpperCase();
-      orders.set(ref,{ref,cust:pickCust(cust,proj),room:norm(r[ri+2]),prod:'',cat:/T1-/.test(ref)?'家配':'',qty})}}
+      orders.set(ref,{ref,cust:pickCust(cust,proj),room:norm(r[ri+2]),prod:'',cat:/T1-/.test(ref)?'家配':'',qty,gw:C&&C.kg!=null?Number(r[C.kg])||0:0})}}
   if(!orders.size)throw new Error('Không thấy sheet 详细清单, cũng không thấy cột mã đơn (VNH…) trong file');
   if(!cont)cont=(fileName||'CONT').replace(/\.xlsx?$/i,'').slice(0,30);
-  for(const o of orders.values()){o.cont=cont;for(let i=1;i<=o.qty;i++)boxes.push({id:`${cont}|${o.ref}|V${i}`,code:'',ref:o.ref,pkg:i,name:`Kiện ${i}/${o.qty}`,size:'',gw:0,virt:true,vk:'ol',cust:o.cust,room:o.room,cat:o.cat,cont})}
+  for(const o of orders.values()){o.cont=cont;for(let i=1;i<=o.qty;i++)boxes.push({id:`${cont}|${o.ref}|V${i}`,code:'',ref:o.ref,pkg:i,name:`Kiện ${i}/${o.qty}`,size:'',gw:o.gw&&o.qty?r2(o.gw/o.qty):0,virt:true,vk:'ol',cust:o.cust,room:o.room,cat:o.cat,cont})}
+  {const z=boxes.filter(b=>!b.gw).length;if(z)warn.push(`${z} kiện không có trọng lượng (kg) trong file → không tính vào tổng kg`)}
   warn.unshift(`File này chỉ có số kiện theo đơn, KHÔNG có mã từng thùng (${boxes.length} kiện). Khi quét, mã lạ sẽ được tính vào đơn của khách đang xuất; máy không kiểm được thùng có đúng khách hay không.`);
   return{cont,orders:[...orders.values()],boxes,warn,simple:true}}
 
@@ -10443,7 +10451,8 @@ function histDlg(b){if(!b)return;const n=[...S.boxes.values()].filter(x=>x.ref==
   ${b.dups&&b.dups.length?L('Quét trùng',b.dups.map(d=>esc(fmt(d.t)+(d.ctx?' · '+d.ctx:''))).join('<br>')):''}
   ${L('Quét lỗi',errs.length?errs.map(({s,e})=>`${esc(fmt(e.t))} · phiếu <b>${esc(s.id)}</b> (${esc(CL(s.cust))})<br><span class="mute">${esc(e.msg)}</span>`).join('<br>'):'<span class="mute">Không có</span>')}
   <div class="acts"><button data-close>Đóng</button></div>`)}
-function customers(){const m=new Map();for(const b of S.boxes.values()){let c=m.get(b.cust);if(!c)m.set(b.cust,c={name:b.cust,tot:0,out:0,refs:new Set(),conts:new Set()});c.tot++;if(b.st==='xuat')c.out++;c.refs.add(b.ref);c.conts.add(b.cont)}return[...m.values()]}
+const kgF=x=>Math.round(x).toLocaleString('vi-VN');
+function customers(){const m=new Map();for(const b of S.boxes.values()){let c=m.get(b.cust);if(!c)m.set(b.cust,c={name:b.cust,tot:0,out:0,kg:0,kgo:0,nokg:0,refs:new Set(),conts:new Set()});c.tot++;const g=Number(b.gw)||0;c.kg+=g;if(!g)c.nokg++;if(b.st==='xuat'){c.out++;c.kgo+=g}c.refs.add(b.ref);c.conts.add(b.cont)}return[...m.values()]}
 function boxesOf(cust){return[...S.boxes.values()].filter(b=>b.cust===cust).sort((a,b)=>a.ref<b.ref?-1:a.ref>b.ref?1:(a.pkg-b.pkg)||0)}
 /* Kiện dư so với file (17/12): không tạo thùng mới, lưu trong phiếu: slip.extra=[{t,how,qty,raw,ref,note}]; đánh số tiếp sau tổng kiện trong file */
 const exOf=s=>(s&&s.extra)||[],exN=s=>exOf(s).reduce((a,x)=>a+(x.qty||1),0);
@@ -10495,7 +10504,7 @@ function renderHome(){
   <div class="stat"><div><b>${all.length}</b><span>Tổng thùng</span></div><div><b>${inn}</b><span>Trong kho</span></div><div><b>${out}</b><span>Đã xuất</span></div></div>
   <input type="search" id="cq" placeholder="Tìm khách…" value="${esc(custQ)}">
   <div style="position:relative;margin-top:8px"><input type="search" id="hq" placeholder="Tra lịch sử kiện: gõ đuôi mã đơn + số kiện, vd 2006w1 1"><div id="hsug" class="sug" hidden></div></div>
-  ${cs.map(c=>{const op=openSlipOf(c.name),p=Math.round(c.out/c.tot*100);return`<button class="cust card" data-cust="${esc(c.name)}"><b>${esc(CL(c.name))}</b><span class="mute">${c.refs.size} đơn · đã xuất ${c.out}/${c.tot} thùng${c.out===c.tot?' · <span style="color:var(--ok)">ĐỦ</span>':''}${(()=>{const n=[...S.slips.values()].filter(s=>s.cust===c.name).reduce((a,s)=>a+exN(s),0);return n?` · <span style="color:#e06a00">+${n} dư</span>`:''})()}${op?` · <span style="color:var(--acc)">đang mở ${esc(op.id)}</span>`:''}</span>${c.conts.size>1?`<span class="mute" style="display:block;font-size:12.5px">${contStat(boxesOf(c.name)).map(x=>`${esc(cl(x.c))} <b style="color:${x.out===x.n?'var(--ok)':'inherit'}">${x.out}/${x.n}</b>`).join(' · ')}</span>`:''}<div class="bar"><i style="width:${p}%"></i></div></button>`}).join('')||'<p class="mute">Không tìm thấy khách.</p>'}`;
+  ${cs.map(c=>{const op=openSlipOf(c.name),p=Math.round(c.out/c.tot*100);return`<button class="cust card" data-cust="${esc(c.name)}"><b>${esc(CL(c.name))}</b><span class="mute">${c.refs.size} đơn · đã xuất ${c.out}/${c.tot} thùng${c.kg?` · <span style="font-weight:700;color:var(--ink,inherit)">${kgF(c.kgo)}/${kgF(c.kg)} kg</span>${c.nokg?` <span style="font-size:12px">(${c.nokg} kiện chưa có kg)</span>`:''}`:''}${c.out===c.tot?' · <span style="color:var(--ok)">ĐỦ</span>':''}${(()=>{const n=[...S.slips.values()].filter(s=>s.cust===c.name).reduce((a,s)=>a+exN(s),0);return n?` · <span style="color:#e06a00">+${n} dư</span>`:''})()}${op?` · <span style="color:var(--acc)">đang mở ${esc(op.id)}</span>`:''}</span>${c.conts.size>1?`<span class="mute" style="display:block;font-size:12.5px">${contStat(boxesOf(c.name)).map(x=>`${esc(cl(x.c))} <b style="color:${x.out===x.n?'var(--ok)':'inherit'}">${x.out}/${x.n}</b>`).join(' · ')}</span>`:''}<div class="bar"><i style="width:${p}%"></i></div></button>`}).join('')||'<p class="mute">Không tìm thấy khách.</p>'}`;
   const q=$('#cq');q.oninput=()=>{custQ=q.value;renderHome();const n=$('#cq');n.focus();n.setSelectionRange(n.value.length,n.value.length)};
   const hq=$('#hq'),hs=$('#hsug');hq.oninput=()=>{const v=hq.value.trim();if(v.length<3){hs.hidden=true;return}const all=matchTyped(v),m=all.slice(0,20);hs.hidden=false;
     hs.innerHTML=m.length?m.map(b=>`<button data-hist="${esc(b.id)}"><span style="font-family:ui-monospace,Menlo,monospace;font-size:13px">${refHTML(b)}</span> · <b>kiện ${esc(b.pkg)}</b><br><span class="mute" style="font-size:13px">${esc(CL(b.cust))} · ${esc(cl(b.cont))} · ${esc(ST[b.st])}</span></button>`).join('')+(all.length>20?`<div class="mute" style="padding:6px 10px">${all.length} kiện khớp, gõ thêm để lọc</div>`:''):'<div class="mute" style="padding:6px 10px">Không có kiện nào khớp</div>'};
@@ -10511,7 +10520,7 @@ function scanHTML(){return`<div class="scan" id="scanBox">
 const actCust=()=>tab==='zone'?zcur:tab==='recv'?null:cur;
 function renderCust(){if(!fbHTML)fbHTML='Sẵn sàng. Bật camera, chụp ảnh mã hoặc gõ mã.';
   const slip=openSlipOf(cur),bx=boxesOf(cur);
-  V.innerHTML=`<div class="row"><button data-act="back">← Khách</button><span class="mute grow">${bx.length} thùng · ${new Set(bx.map(b=>b.ref)).size} đơn</span></div>
+  V.innerHTML=`<div class="row"><button data-act="back">← Khách</button><span class="mute grow">${bx.length} thùng${(()=>{const k=bx.reduce((t,b)=>t+(Number(b.gw)||0),0);return k?` · ${kgF(k)} kg`:''})()} · ${new Set(bx.map(b=>b.ref)).size} đơn</span></div>
   <h2 style="margin-bottom:2px">${esc(CL(cur))}</h2><div class="mute" style="font-size:12px;margin-bottom:8px">${esc(custCodes(cur))}</div>
   ${slip?scanHTML():''}
   <div id="dyn">${custDyn()}</div>`;
@@ -10931,7 +10940,7 @@ async function closeSlip(){const slip=openSlipOf(cur);slip.note=$('#snote').valu
 const notArr=c=>![...S.boxes.values()].some(b=>b.cont===c&&b.st!=='chua');
 function slipWB(s){const items=s.items.map(i=>S.boxes.get(i.id)).filter(Boolean);const rc={};for(const b of S.boxes.values())rc[b.ref]=(rc[b.ref]||0)+1;const kth=b=>`${b.pkg}/${rc[b.ref]||'?'}`,kgOf=l=>Math.round(l.reduce((t,b)=>t+(Number(b.gw)||0),0)*100)/100;
   const miss=boxesOf(s.cust).filter(b=>b.st!=='xuat');const wb=XLSX.utils.book_new();const ex=exNumbered(s.cust).filter(x=>x.slip===s.id),en=exN(s);
-  const head=[['PHIẾU XUẤT HÀNG'],['Số phiếu',s.id],['Khách',CL(s.cust)],['Mã đơn OPHCMC',custCodes(s.cust)],['Bắt đầu',fmt(s.start)],['Kết thúc',fmt(s.end)],['Số thùng xuất',items.length],...(en?[['Kiện dư so với file',`${en} kiện (đánh số ${exLbl({from:ex[0].from,to:ex[ex.length-1].to})})`]]:[]),['Khách còn thiếu (sau phiếu này)',miss.filter(b=>!notArr(b.cont)).length+(miss.some(b=>notArr(b.cont))?` (chưa tính ${miss.filter(b=>notArr(b.cont)).length} kiện cont chưa về)`:'')],['Ghi chú',s.note],[]];
+  const head=[['PHIẾU XUẤT HÀNG'],['Số phiếu',s.id],['Khách',CL(s.cust)],['Mã đơn OPHCMC',custCodes(s.cust)],['Bắt đầu',fmt(s.start)],['Kết thúc',fmt(s.end)],['Số thùng xuất',items.length],['Tổng trọng lượng (kg)',kgOf(items)],...(en?[['Kiện dư so với file',`${en} kiện (đánh số ${exLbl({from:ex[0].from,to:ex[ex.length-1].to})})`]]:[]),['Khách còn thiếu (sau phiếu này)',miss.filter(b=>!notArr(b.cont)).length+(miss.some(b=>notArr(b.cont))?` (chưa tính ${miss.filter(b=>notArr(b.cont)).length} kiện cont chưa về)`:'')],['Ghi chú',s.note],[]];
   const H=['STT','Mã đơn (合同号)','Phòng / hạng mục','Kiện thứ','Tên hàng','Kích thước (mm)','KL (kg)','Container','Cách ghi nhận','Giờ','Ghi chú','Số lần quét trùng'];
   XLSX.utils.book_append_sheet(wb,sheet([...head,H,...items.map((b,i)=>[i+1,b.ref,b.room,kth(b),b.name,b.size,b.gw||'',clx(b.cont),HOW[b.how]||b.how,fmt(b.t),b.note,dupN(b)||'']),...ex.map((x,i)=>[items.length+i+1,x.ref||'(không rõ đơn)','',`${exLbl(x)} (dư)`,'DƯ SO VỚI FILE','','','',HOW[x.how]||x.how,fmt(x.t),[x.raw?'Mã '+x.raw:x.qty+' kiện nhập tay',x.note].filter(Boolean).join(' · '),'']),[],['TỔNG','',`${items.length} kiện${en?` + ${en} dư so với file`:''}`,'','','',kgOf(items)]],[5,26,30,9,28,16,8,14,13,17,24]),'Phiếu xuất');
   const ms=[...miss].sort((a,b)=>a.ref<b.ref?-1:a.ref>b.ref?1:(Number(a.pkg)||0)-(Number(b.pkg)||0)),mt=ms.filter(b=>!notArr(b.cont)),mv=ms.filter(b=>notArr(b.cont));
@@ -10944,7 +10953,7 @@ function exportSlip(s){return saveFile(`${s.id}_${fnSafe(s.cust)}.xlsx`,xlsxBlob
 
 let slipQ='';
 function renderSlips(){const qq=slipQ.toLowerCase().trim(),list=[...S.slips.values()].filter(s=>!qq||(s.cust+' '+s.id).toLowerCase().includes(qq)).sort((a,b)=>b.start-a.start);
-  V.innerHTML=`<h2>Phiếu xuất</h2><input type="search" id="sq" placeholder="Tìm phiếu theo tên khách…" value="${esc(slipQ)}"><div id="slist">${list.length?list.map(s=>`<div class="card"><div class="row"><b class="grow">${esc(s.id)}</b><span class="mute">${s.end?fmt(s.end):'<b style="color:var(--acc)">Đang mở</b>'}</span></div><div>${esc(CL(s.cust))}</div><div class="mute">${s.items.length} thùng${exN(s)?` + ${exN(s)} dư so với file`:''}${s.errs.length?` · ${s.errs.length} lần quét lỗi`:''}${s.note?` · ${esc(s.note)}`:''}</div><div class="row" style="margin-top:8px">${s.end?`<button data-xslip="${esc(s.id)}">Tải Excel phiếu</button>`:`<button class="pri" data-goslip="${esc(s.cust)}">Tiếp tục quét</button><button class="danger" data-cancelslip="${esc(s.id)}">Hủy phiếu</button>`}</div></div>`).join(''):`<p class="mute">${qq?'Không có phiếu nào khớp.':'Chưa có phiếu nào.'}</p>`}</div>`;
+  V.innerHTML=`<h2>Phiếu xuất</h2><input type="search" id="sq" placeholder="Tìm phiếu theo tên khách…" value="${esc(slipQ)}"><div id="slist">${list.length?list.map(s=>`<div class="card"><div class="row"><b class="grow">${esc(s.id)}</b><span class="mute">${s.end?fmt(s.end):'<b style="color:var(--acc)">Đang mở</b>'}</span></div><div>${esc(CL(s.cust))}</div><div class="mute">${s.items.length} thùng${(()=>{const k=s.items.reduce((t,i)=>t+(Number((S.boxes.get(i.id)||{}).gw)||0),0);return k?` · ${kgF(k)} kg`:''})()}${exN(s)?` + ${exN(s)} dư so với file`:''}${s.errs.length?` · ${s.errs.length} lần quét lỗi`:''}${s.note?` · ${esc(s.note)}`:''}</div><div class="row" style="margin-top:8px">${s.end?`<button data-xslip="${esc(s.id)}">Tải Excel phiếu</button>`:`<button class="pri" data-goslip="${esc(s.cust)}">Tiếp tục quét</button><button class="danger" data-cancelslip="${esc(s.id)}">Hủy phiếu</button>`}</div></div>`).join(''):`<p class="mute">${qq?'Không có phiếu nào khớp.':'Chưa có phiếu nào.'}</p>`}</div>`;
   const q=$('#sq');q.oninput=()=>{slipQ=q.value;renderSlips();const n=$('#sq');n.focus();n.setSelectionRange(n.value.length,n.value.length)}}
 
 /* ---------- data tab ---------- */
