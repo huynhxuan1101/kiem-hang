@@ -86,7 +86,7 @@ nav.tabs button[aria-current=true]{color:var(--acc);font-weight:700;box-shadow:i
 .box .s{font-size:13px;font-weight:700;white-space:nowrap}
 .box.here{background:var(--okbg);border-left-color:var(--ok)}
 .box.here .s{color:var(--ok)}
-.box.gone{opacity:.55;border-left-color:var(--mute)}
+.box.gone{background:light-dark(#f1faf3,#13261a);border-left-color:var(--ok)}.box.gone .s{color:var(--ok)}
 .box.virt{border-left-style:dashed}
 .box.last{outline:3px solid var(--ok)}
 .box .z{display:block;font-size:12px;color:var(--mute)}
@@ -97,7 +97,7 @@ nav.tabs button[aria-current=true]{color:var(--acc);font-weight:700;box-shadow:i
 .kr .z{display:block;color:var(--mute);font-size:11.5px}
 .kr .s{text-align:right;font-weight:700;white-space:nowrap}
 .kr.ok{background:var(--okbg);border-left-color:var(--ok)}.kr.ok .s{color:var(--ok)}
-.kr.gone{opacity:.6}
+.kr.gone{background:light-dark(#eef4ff,#132036);border-left-color:#2563eb}.kr.gone .s{color:light-dark(#2563eb,#7aa7ff)}
 .kl{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:4px 0 8px}
 .kl .ord{flex-wrap:nowrap;margin:0;padding:6px 8px;background:var(--bg);font-size:12.5px}
 .tg{display:inline-block;padding:0 5px;border-radius:4px;font-size:11px;font-weight:700;margin-left:4px;font-family:inherit;vertical-align:1px}
@@ -10505,7 +10505,7 @@ function custDyn(){
     return hd+`<div class="ord"><span><b>${esc(ref)}</b> · ${esc(o.room||'')}${o.cat?` · ${esc(o.cat)}`:''}</span><span>${d}/${list.length}</span></div>`+vis.map(b=>{
       const inHere=slip&&b.slip===slip.id,cls=['box','card',inHere?'here':b.st==='xuat'?'gone':'',b.virt?'virt':'',b.id===lastId?'last':''].join(' ');
       const code=refHTML(b);
-      const s=inHere?'✓ Phiếu này':b.st==='xuat'?esc(b.slip||'Đã xuất'):ST[b.st];
+      const s=inHere?'✓ Phiếu này':b.st==='xuat'?'✓ '+esc(b.slip||'Đã xuất'):ST[b.st];
       return`<button class="${cls}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span class="c" style="display:block">${code}</span><span class="z">${esc(sizeTxt(b))}${tagsHTML(b)}</span></span><span class="s">${s}</span></button>`}).join('')}).join('')})()}`}
 
 let fbSt=null;let fbHTML='Sẵn sàng. Bật camera, chụp ảnh mã hoặc gõ mã.',fbCls='';
