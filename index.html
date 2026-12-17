@@ -130,7 +130,8 @@ nav.tabs .dot{position:absolute;top:6px;right:10%;margin:0}
 .endbar[hidden]{display:none}
 .endbar button{flex:1;max-width:440px;min-height:52px;font-size:17px}
 .fb1{margin-top:6px;border-radius:10px;padding:0 12px;height:44px;display:flex;align-items:center;font-weight:700;font-size:16px;background:var(--card);border:1px solid var(--line);overflow:hidden}
-.fb1 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fb1 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.fb1 .fbx{flex:none;margin-left:8px;min-height:34px;padding:0 12px;font-size:15px;font-weight:700;border-radius:8px;background:#fff;color:#b00020;border:1px solid #b00020}
 .fb1.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.fb1.bad{background:var(--bad);color:#fff;border-color:var(--bad)}.fb1.extra{background:#f07800;color:#fff;border-color:#f07800}.fb1.warn{background:var(--warn);color:#111;border-color:var(--warn)}
 .sline{margin-top:6px;font-size:16px;line-height:1.3}
 .sline .h{font-size:26px;font-weight:800;color:var(--ok)}
@@ -146,7 +147,7 @@ nav.tabs .dot{position:absolute;top:6px;right:10%;margin:0}
 #big .s{font-size:17px;margin-top:16px;max-width:560px}
 #big .t{font-size:14px;margin-top:22px;opacity:.8}
 #big.bad{background:var(--bad)}#big.extra{background:#f07800}#big.warn{background:var(--warn);color:#111}
-#big .fbacts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:18px}#big .fbacts button{min-height:52px;font-size:17px;color:#111}#big .fbacts button.pri{color:#fff}
+#big .fbacts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:18px}#big .fbacts button{min-height:52px;font-size:17px;color:#111}#big .fbacts button.pri,#big .fbacts button.danger{color:#fff}
 @media (prefers-reduced-motion:reduce){#big{transition:none}}
 .more label.btn,.more>button{width:100%;margin:6px 0;min-height:52px;font-size:17px}
 .more .sug{position:static;max-height:40vh;box-shadow:none;margin-top:4px}
@@ -10548,7 +10549,7 @@ function scanHTML(){return`<div class="scan" id="scanBox">
 let camBad=false;
 function shipScanHTML(){return`<div class="scan" id="scanBox">
     <div class="cam" id="cam"><video id="vid" playsinline muted></video><div class="aim"></div></div>
-    <div class="fb1 ${fbCls.split(' ')[0]}" id="fb"><span>${fbHTML}</span></div>
+    <div class="fb1 ${fbCls.split(' ')[0]}" id="fb"><span>${fbHTML}</span>${fbAct}</div>
     <div class="sline" id="sline">${slineHTML()}</div>
     <div class="ctl3">${camBad?`<label class="btn pri" style="grid-column:span 2">Chụp ảnh mã<input type="file" accept="image/*" capture="environment" id="photo"></label>`:'<button id="bCam"></button><button id="bTorch"></button>'}<button data-act="more">Thêm…</button></div>
   </div>`}
@@ -10570,9 +10571,9 @@ function bigRes(kind,h,m,s,ms,acts){const o=$('#big');if(!o)return;clearTimeout(
   const c=$('#cam'),r=camOn&&c&&c.classList.contains('on')?c.getBoundingClientRect():null,top=r&&r.bottom>40?Math.round(r.bottom+4):0;
   o.style.top=top+'px';o.className=kind+(top?' sm':'');o.hidden=false;redUntil=kind==='bad'?Date.now()+(ms||2000):0;
   o.innerHTML=`<div class="h">${esc(h)}</div>${m?`<div class="m">${esc(m)}</div>`:''}${s?`<div class="s">${esc(s)}</div>`:''}${acts||'<div class="t">Chạm để đóng</div>'}`;
-  if(!acts)bigT=setTimeout(hideBig,ms||2000)}
+  if(!acts||ms)bigT=setTimeout(hideBig,ms||2000)}
 function hideBig(){redUntil=0;const p=bigPend;bigPend=null;if(p&&tab==='ship'&&cur)return p();const o=$('#big');if(!o||o.hidden)return;clearTimeout(bigT);o.classList.add('out');clearTimeout(bigT2);bigT2=setTimeout(()=>{o.hidden=true;o.classList.remove('out')},350)}
-$('#big').addEventListener('click',e=>{if(!e.target.closest('button')||e.target.closest('[data-pmerge],[data-pno]'))setTimeout(hideBig,0)});
+$('#big').addEventListener('click',e=>{if(!e.target.closest('button')||e.target.closest('[data-pmerge],[data-pno],[data-close-big]'))setTimeout(hideBig,0)});
 /* máy quét cầm tay (bàn phím) khi không có ô gõ nào đang mở */
 {let buf='',last=0;document.addEventListener('keydown',e=>{if(tab!=='ship'||!cur||dlg.open||!openSlipOf(cur))return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;const n=performance.now();
   if(e.key==='Enter'){if(buf.length>=6&&n-last<120){e.preventDefault();handleScan(buf,'may')}buf='';return}
@@ -10611,10 +10612,10 @@ function custDyn(){
       const s=inHere?'✓ Phiếu này':b.st==='xuat'?'✓ '+esc(b.slip||'Đã xuất'):ST[b.st];
       return`<button class="${cls}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span class="c" style="display:block">${code}</span><span class="z">${esc(sizeTxt(b))}${tagsHTML(b)}</span></span><span class="s">${s}</span></button>`}).join('')}).join('')})()}`}
 
-let fbSt=null;let fbHTML='Sẵn sàng. Bật camera, chụp ảnh mã hoặc gõ mã.',fbCls='';
+let fbSt=null,fbAct='';let fbHTML='Sẵn sàng. Bật camera, chụp ảnh mã hoặc gõ mã.',fbCls='';
 function feedback(cls,msg,sub,big){if(tab==='ship'){const k=(cls||'').split(' ').filter(x=>x!=='big')[0]||'';
-    const show=()=>{fbCls=k;fbSt=null;fbHTML=esc(big&&big.line||msg);const f=$('#fb');if(f){f.className='fb1 '+k;f.innerHTML=`<span>${fbHTML}</span>`}
-      if(k&&big!==false)bigRes(k,big&&big.h||msg,big&&big.m||'',sub||'',big&&big.ms)};
+    const show=()=>{fbCls=k;fbSt=null;fbHTML=esc(big&&big.line||msg);fbAct=big&&big.act||'';const f=$('#fb');if(f){f.className='fb1 '+k;f.innerHTML=`<span>${fbHTML}</span>${fbAct}`}
+      if(k&&big!==false)bigRes(k,big&&big.h||msg,big&&big.m||'',sub||'',big&&big.ms,big&&big.acts)};
     /* đang hiện SAI KHÁCH (đỏ): kết quả kế tiếp vẫn được tính ngay, chỉ hiện sau khi màn đỏ hết giờ để không bị đè */
     if(redUntil>Date.now()&&k!=='bad'){bigPend=show;return}show();return}
   fbCls=cls;fbHTML=esc(msg)+(sub?`<small>${esc(sub)}</small>`:'');const f=$('#fb');fbSt=null;if(f){f.style.background='';f.style.color='';f.className='fb '+cls;f.innerHTML=fbHTML;f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}}
@@ -10754,7 +10755,7 @@ function handleScan(raw,how){
   if(refHit&&S.orders.get(refHit).cust!==cur)return wrongCust(slip,raw,S.orders.get(refHit).cust,`đơn ${refHit}`);
   if(boxLike(code)){const free=boxesOf(cur).filter(b=>b.virt&&!b.scan2&&b.st!=='xuat'&&!String(b.vk).startsWith('jp')&&(!refHit||b.ref===refHit));
     if(free.length){const b=free[0];b.scan2=code;doShip(b,slip,how);const tot=boxesOf(cur).filter(x=>x.ref===b.ref),dn=tot.filter(x=>x.st==='xuat').length;
-      feedback('warn',`ĐÃ TÍNH (không kiểm được): đơn ${b.ref} (${dn}/${tot.length})`,`Đơn ${b.ref} (${dn}/${tot.length}). File không có mã kiện nên không kiểm được khách: nhìn tên trên tem.`,{h:'ĐÃ ĐẾM',m:'Không kiểm được khách',line:`Đã đếm · đơn …${b.ref.slice(-8)} (${dn}/${tot.length}) · nhìn tên trên tem`});beep('nc');return}}
+      feedback('warn',`ĐÃ TÍNH (không kiểm được): đơn ${b.ref} (${dn}/${tot.length})`,`Đơn ${b.ref} (${dn}/${tot.length}). File không có mã kiện nên không kiểm được khách: nhìn tên trên tem.`,{h:'ĐÃ ĐẾM',m:'Không kiểm được khách',line:`Đã đếm · đơn …${b.ref.slice(-8)} (${dn}/${tot.length}) · nhìn tên trên tem`,ms:4000,acts:`<span class="fbacts"><button class="danger" data-ungo="${esc(b.id)}">Sai khách, gỡ ra</button><button data-close-big>Đúng, quét tiếp</button></span>`,act:`<button class="fbx" data-ungo="${esc(b.id)}">Gỡ</button>`});beep('nc');say('Kiện không mã, xem tem');return}}
   if(boxLike(code)||refHit)return exScan(slip,raw,code,refHit||'',how);
   err(slip,raw,`Mã ${code} không có trong danh sách hàng`)}
 function wrongCust(slip,raw,c,det){const nm=zinfo(c).nm;slip.errs.push({t:Date.now(),raw:String(raw).slice(0,120),msg:`Thùng của KHÁCH KHÁC: ${CL(c)} · ${det}`});saveSlip(slip);
@@ -11124,6 +11125,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(d.exdel){const[id,t]=d.exdel.split('|'),s=S.slips.get(id),x=exOf(s).find(y=>String(y.t)===t);if(!x)return;showDlg(`<h3>Kiện dư trong phiếu</h3><p>${esc(exTxt(x))}${x.note?'<br>'+esc(x.note):''}</p><label>Tổng kg (${x.qty||1} kiện)<input type="number" id="exk2" inputmode="decimal" min="0" step="0.1" value="${x.kg?esc(x.kg):''}" placeholder="Chưa có kg"></label><div class="acts"><button class="danger" data-exdel2="${esc(d.exdel)}">Bỏ khỏi phiếu</button><button data-close>Đóng</button><button class="pri" data-exkg="${esc(d.exdel)}">Lưu kg</button></div>`);return}
   if(d.exkg){const[id,t]=d.exkg.split('|'),s=S.slips.get(id),x=exOf(s).find(y=>String(y.t)===t);if(x){const kg=Math.max(0,parseFloat(String($('#exk2').value).replace(',','.'))||0);x.kg=Math.round(kg*100)/100;saveSlip(s)}closeDlg();toast('Đã lưu kg kiện dư');rerender();updEndbar();return}
   if(d.exdel2){const[id,t]=d.exdel2.split('|'),s=S.slips.get(id);if(s){s.extra=exOf(s).filter(y=>String(y.t)!==t);saveSlip(s)}closeDlg();feedback('warn','Đã bỏ kiện dư khỏi phiếu',null,false);rerender();return}
+  if(d.ungo){const b=S.boxes.get(d.ungo),slip=openSlipOf(cur);hideBig();if(!b||!slip||b.slip!==slip.id){toast('Kiện này không còn trong phiếu');return}const c=b.scan2||'';unship(b);slip.errs.push({t:Date.now(),raw:c,msg:`Gỡ khỏi phiếu: kiện không mã ${c} (tem khách khác), không tính`});saveSlip(slip);lastId=null;feedback('bad','Đã gỡ kiện vừa đếm',`Mã ${c} không tính vào phiếu, ghi vào lỗi.`,{h:'ĐÃ GỠ',m:'Không tính kiện này',line:`Đã gỡ · ${short(c)} không tính`,ms:1500});say('Đã gỡ');rerender();updEndbar();return}
   if(d.unship){unship(S.boxes.get(d.unship));closeDlg();lastId=null;feedback('warn','Đã bỏ thùng khỏi phiếu',null,false);rerender();return}
   if(d.zedit)return zEditDlg(d.zedit);
   if(d.setop){e.preventDefault();return setOpDlg(d.setop)}
