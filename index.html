@@ -10498,16 +10498,32 @@ function exScan(slip,raw,code,ref,how){
   feedback('extra big',`KIỆN DƯ SO VỚI FILE · #${me.from}`,`${short(code)}${ref?' · đơn '+ref:''} · không có trong file (${bx.length} kiện). Đã ghi là dư, tính cho khách này.`,{h:'KIỆN DƯ',m:'#'+me.from,line:`Dư #${me.from} · ${short(code)} · tính cho khách này`});beep('nc');say('Kiện dư');rerender()}
 let exConf='';
 /* kiện dư tay: tìm đơn (chọn hoặc gõ trong ghi chú) đã xuất đủ → hỏi lại */
-function exWarn(ref,note){const bx=boxesOf(cur),refs=[...new Set(bx.map(b=>b.ref))];let hit=ref?[ref]:[];
-  if(!ref){const v=tN(note).replace(/^VNHCMC|^VNHCPA/,'');if(v.length>=4&&/[A-Z]/.test(v)&&/\d/.test(v)){hit=refs.filter(r=>tN(r).includes(v));if(!hit.length){const v2=v.replace(/1?RS$/,'');if(v2.length>=4)hit=refs.filter(r=>tN(r).includes(v2))}}}
-  if(!hit.length||hit.length>3)return'';const out=[];
+function exRefs(ref,note){const bx=boxesOf(cur),refs=[...new Set(bx.map(b=>b.ref))];if(ref)return[ref];let hit=[];
+  const v=tN(note).replace(/^VNHCMC|^VNHCPA/,'');if(v.length>=4&&/[A-Z]/.test(v)&&/\d/.test(v)){hit=refs.filter(r=>tN(r).includes(v));if(!hit.length){const v2=v.replace(/1?RS$/,'');if(v2.length>=4)hit=refs.filter(r=>tN(r).includes(v2))}}
+  return hit.length>3?[]:hit}
+const ncGrp=c=>boxesOf(cur).filter(b=>b.virt&&b.cont===c&&!String(b.vk).startsWith('jp'));
+/* gợi ý trong hộp Thêm kiện dư: kiện còn thiếu của đơn vừa gõ, hoặc chỗ trống kiện không mã của cont */
+function exSugHTML(){const e=$('#exs');if(!e)return;const hit=exRefs($('#exr').value,$('#exn').value.trim()),bx=boxesOf(cur),out=[];
+  for(const r of hit){const l=bx.filter(b=>b.ref===r);if(!l.length)continue;
+    if(l.every(b=>b.virt&&!String(b.vk).startsWith('jp'))){const c=l[0].cont,g=ncGrp(c),fr=g.filter(b=>b.st!=='xuat'&&!b.scan2);
+      if(fr.length)out.push(`<button class="pri" data-exslot="${esc(r)}" style="width:100%;margin:4px 0">Đếm vào kiện không mã cont ${esc(cl(c))} (còn ${fr.length}/${g.length})</button>`)}
+    else{const m=l.filter(b=>b.st!=='xuat');if(m.length)out.push(`<p style="margin:6px 0 2px"><b>Đơn …${esc(r.slice(-12))} còn ${m.length}/${l.length} kiện chưa quét.</b> Kiện này là kiện nào?</p>`+m.slice(0,12).map(b=>`<button data-expick="${esc(b.id)}" style="width:100%;margin:3px 0;text-align:left"><b>Kiện ${esc(b.pkg)}/${l.length}</b> · ${esc(b.name)}${b.size?' · '+esc(sizeTxt(b)):''}</button>`).join(''))}}
+  e.innerHTML=out.length?out.join('')+'<p class="mute" style="margin:6px 0 0">Bấm chọn là tính vào file, không ghi dư.</p>':'';e.hidden=!out.length}
+function exWarn(ref,note){const bx=boxesOf(cur);const hit=exRefs(ref,note);
+  if(!hit.length)return'';const out=[];
   for(const r of hit){const l=bx.filter(b=>b.ref===r);if(!l.length)continue;
     if(l.every(b=>b.virt&&!String(b.vk).startsWith('jp'))){const c=l[0].cont,g=bx.filter(b=>b.virt&&b.cont===c&&!String(b.vk).startsWith('jp')),dn=g.filter(b=>b.st==='xuat').length;
       out.push(dn>=g.length?`Hàng không mã cont ${cl(c)} của khách này đã xuất đủ ${dn}/${g.length}.`:`Đơn ${r} thuộc file cont ${cl(c)} chỉ có số kiện: còn ${g.length-dn}/${g.length} kiện chưa đếm. Kiện này nên QUÉT TEM (sẽ được tính), không phải dư.`)}
     else{const dn=l.filter(b=>b.st==='xuat').length;if(dn>=l.length)out.push(`Đơn ${r} đã xuất đủ ${dn}/${l.length} kiện.`)}}
   return out.join(' ')}
 function addExDlg(){exConf='';const refs=[...new Set(boxesOf(cur).map(b=>b.ref))];
-  showDlg(`<h3>Thêm kiện dư so với file</h3><p class="mute" style="margin-top:-6px">Thực tế nhiều kiện hơn file. Không cần quét, chỉ ghi số kiện.</p><label>Số kiện dư<input type="number" id="exq" inputmode="numeric" min="1" value="1"></label><label>Tổng kg các kiện này (nếu biết)<input type="number" id="exk" inputmode="decimal" min="0" step="0.1" placeholder="VD: 25"></label><label>Thuộc đơn (nếu biết)<select id="exr"><option value="">Không rõ đơn</option>${refs.map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select></label><label>Ghi chú<input type="text" id="exn" placeholder="VD: kiện phụ kiện, tem không có mã"></label><p id="exw" class="err" hidden></p><div class="acts"><button data-close>Hủy</button><button class="pri" data-act="exsave">Ghi kiện dư</button></div>`);setTimeout(()=>{const q=$('#exq');if(q){q.focus();q.select()}},50)}
+  showDlg(`<h3>Thêm kiện dư so với file</h3><p class="mute" style="margin-top:-6px">Thực tế nhiều kiện hơn file. Không cần quét, chỉ ghi số kiện.</p><label>Số kiện dư<input type="number" id="exq" inputmode="numeric" min="1" value="1"></label><label>Tổng kg các kiện này (nếu biết)<input type="number" id="exk" inputmode="decimal" min="0" step="0.1" placeholder="VD: 25"></label><label>Thuộc đơn (nếu biết)<select id="exr"><option value="">Không rõ đơn</option>${refs.map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select></label><label>Ghi chú<input type="text" id="exn" placeholder="VD: kiện phụ kiện, tem không có mã"></label><div id="exs" hidden></div><p id="exw" class="err" hidden></p><div class="acts"><button data-close>Hủy</button><button class="pri" data-act="exsave">Ghi kiện dư</button></div>`);setTimeout(()=>{const q=$('#exq');if(q){q.focus();q.select()}},50);
+  $('#exn').oninput=exSugHTML;$('#exr').onchange=exSugHTML;
+  $('#exs').onclick=ev=>{const slip=openSlipOf(cur);if(!slip)return;const pk=ev.target.closest('[data-expick]'),sl=ev.target.closest('[data-exslot]');
+    if(pk){const b=S.boxes.get(pk.dataset.expick);closeDlg();if(b)pickBox(b,'tay');return}
+    if(sl){const r=sl.dataset.exslot,c=(boxesOf(cur).find(b=>b.ref===r)||{}).cont,fr=ncGrp(c).filter(b=>b.st!=='xuat'&&!b.scan2),b=fr.find(x=>x.ref===r)||fr[0],nt=$('#exn').value.trim();if(!b)return;closeDlg();
+      doShip(b,slip,'tay','Nhập tay'+(nt?': '+nt:''));const g=ncGrp(c),dn=g.filter(x=>x.st==='xuat').length,cn=cl(c);
+      feedback('ok',`ĐÃ ĐẾM: kiện không mã cont ${cn} ${dn}/${g.length}`,'Nhập tay, đã tính vào file, không ghi dư.',{h:'ĐÃ ĐẾM',m:`Cont ${cn} · ${dn}/${g.length}`,line:`✓ Nhập tay · cont ${cn} (không mã) ${dn}/${g.length}`});beep(true)}}}
 function exCard(slip,bx){const l=exNumbered(cur);if(!l.length)return'';const n=l.reduce((a,x)=>a+(x.qty||1),0);
   return`<div class="card" style="border:2px solid #f07800;margin-top:10px"><div class="row"><b class="grow" style="color:#e06a00">Dư so với file: ${n} kiện</b></div><p class="mute" style="margin:4px 0">File có ${bx.length} kiện, kiện dư đánh số tiếp theo.</p>${l.map(x=>{const mine=slip&&x.slip===slip.id;return`<button class="box card extra" ${mine?`data-exdel="${esc(x.slip+'|'+x.t)}"`:''}><span class="n">${exLbl(x)}</span><span><span class="c" style="display:block">${esc(exTxt(x))}${x.ref?' · đơn '+esc(x.ref):''}</span><span class="z">Dư so với file · ${x.kg?`${esc(x.kg)} kg · `:'chưa có kg · '}${esc(HOW[x.how]||x.how)}${x.note?' · '+esc(x.note):''}</span></span><span class="s">${mine?'✓ Phiếu này':'✓ '+esc(x.slip)}</span></button>`}).join('')}</div>`}
 function openSlipOf(cust){return[...S.slips.values()].find(s=>s.cust===cust&&!s.end)}
@@ -11209,7 +11225,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     case'more':moreDlg();break;
     case'exsave':{const slip=openSlipOf(cur);if(!slip){closeDlg();break}const q=parseInt($('#exq').value);if(!(q>=1&&q<=999)){toast('Nhập số kiện dư (1 trở lên)');break}
       {const r=$('#exr').value,n=$('#exn').value.trim(),w=exWarn(r,n),k=q+'|'+r+'|'+n;if(w&&exConf!==k){exConf=k;const e=$('#exw');e.hidden=false;e.innerHTML=`<b>Kiểm tra lại:</b> ${esc(w)} Có chắc là kiện dư? Bấm "Ghi kiện dư" lần nữa để vẫn thêm.`;beep('dup');break}}
-      const kg=Math.max(0,parseFloat(String($('#exk').value).replace(',','.'))||0);slip.extra=exOf(slip).concat({t:Date.now(),how:'tay',qty:q,raw:'',ref:$('#exr').value,note:$('#exn').value.trim(),kg:Math.round(kg*100)/100});saveSlip(slip);closeDlg();const l=exNumbered(cur),me=l[l.length-1];
+      const kg=Math.max(0,parseFloat(String($('#exk').value).replace(',','.'))||0);const rf=$('#exr').value||(h=>h.length===1?h[0]:'')(exRefs('',$('#exn').value.trim()));slip.extra=exOf(slip).concat({t:Date.now(),how:'tay',qty:q,raw:'',ref:rf,note:$('#exn').value.trim(),kg:Math.round(kg*100)/100});saveSlip(slip);closeDlg();const l=exNumbered(cur),me=l[l.length-1];
       feedback('extra',`ĐÃ GHI ${q} KIỆN DƯ SO VỚI FILE · #${exLbl(me)}`,[me.ref&&'Đơn '+me.ref,me.note||'Nhập tay'].filter(Boolean).join(' · '));beep('nc');rerender();break}
     case'closeSlip':closeSlip();break;
     case'dropSlip':{const s=openSlipOf(cur);S.slips.delete(s.id);if(storageOK){const tx=idb.transaction('slips','readwrite');tx.objectStore('slips').delete(s.id)}stopCam();closeDlg();render();break}
