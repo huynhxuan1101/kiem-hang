@@ -10488,13 +10488,23 @@ function exNumbered(c){let n=boxesOf(c).length;const l=[];for(const s of S.slips
 const exLbl=x=>x.from===x.to?String(x.from):`${x.from}–${x.to}`,exTxt=x=>x.raw?x.raw:`${x.qty} kiện nhập tay`;
 function exScan(slip,raw,code,ref,how){
   for(const s of S.slips.values())for(const x of exOf(s))if(x.raw===code){
-    if(s.id===slip.id){feedback('warn',`Đã quét rồi: kiện dư ${short(code)}`,'Kiện dư này đã có trong phiếu, không tính lại.',{h:'ĐÃ QUÉT RỒI',m:'Kiện dư '+short(code)});beep('dup');rerender();return}
-    return err(slip,raw,`Kiện dư ${code} đã xuất trước đó ở phiếu ${s.id}`)}
+    if(s.id===slip.id){feedback('warn',`Quét trùng, đã tính rồi: kiện dư ${short(code)}`,'Kiện dư này đã tính trong phiếu, không cộng thêm, không cần thêm tay.',{h:'QUÉT TRÙNG',m:'Đã tính rồi · không cộng thêm',line:`Quét trùng · kiện dư ${short(code)} đã tính rồi, không cộng thêm`});beep('dup');rerender();return}
+    return shipped(slip,raw,`Kiện dư ${code} đã xuất trước đó ở phiếu ${s.id}`,s.id)}
   slip.extra=exOf(slip).concat({t:Date.now(),how,qty:1,raw:code,ref:ref||'',note:''});saveSlip(slip);
   const l=exNumbered(cur),me=l[l.length-1],bx=boxesOf(cur),left=bx.filter(b=>b.st!=='xuat').length;
   feedback('extra big',`KIỆN DƯ SO VỚI FILE · #${me.from}`,`${short(code)}${ref?' · đơn '+ref:''} · không có trong file (${bx.length} kiện). Đã ghi là dư, tính cho khách này.`,{h:'KIỆN DƯ',m:'#'+me.from,line:`Dư #${me.from} · ${short(code)} · tính cho khách này`});beep('nc');say('Kiện dư');rerender()}
-function addExDlg(){const refs=[...new Set(boxesOf(cur).map(b=>b.ref))];
-  showDlg(`<h3>Thêm kiện dư so với file</h3><p class="mute" style="margin-top:-6px">Thực tế nhiều kiện hơn file. Không cần quét, chỉ ghi số kiện.</p><label>Số kiện dư<input type="number" id="exq" inputmode="numeric" min="1" value="1"></label><label>Tổng kg các kiện này (nếu biết)<input type="number" id="exk" inputmode="decimal" min="0" step="0.1" placeholder="VD: 25"></label><label>Thuộc đơn (nếu biết)<select id="exr"><option value="">Không rõ đơn</option>${refs.map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select></label><label>Ghi chú<input type="text" id="exn" placeholder="VD: kiện phụ kiện, tem không có mã"></label><div class="acts"><button data-close>Hủy</button><button class="pri" data-act="exsave">Ghi kiện dư</button></div>`);setTimeout(()=>{const q=$('#exq');if(q){q.focus();q.select()}},50)}
+let exConf='';
+/* kiện dư tay: tìm đơn (chọn hoặc gõ trong ghi chú) đã xuất đủ → hỏi lại */
+function exWarn(ref,note){const bx=boxesOf(cur),refs=[...new Set(bx.map(b=>b.ref))];let hit=ref?[ref]:[];
+  if(!ref){const v=tN(note).replace(/^VNHCMC|^VNHCPA/,'');if(v.length>=4&&/[A-Z]/.test(v)&&/\d/.test(v)){hit=refs.filter(r=>tN(r).includes(v));if(!hit.length){const v2=v.replace(/1?RS$/,'');if(v2.length>=4)hit=refs.filter(r=>tN(r).includes(v2))}}}
+  if(!hit.length||hit.length>3)return'';const out=[];
+  for(const r of hit){const l=bx.filter(b=>b.ref===r);if(!l.length)continue;
+    if(l.every(b=>b.virt&&!String(b.vk).startsWith('jp'))){const c=l[0].cont,g=bx.filter(b=>b.virt&&b.cont===c&&!String(b.vk).startsWith('jp')),dn=g.filter(b=>b.st==='xuat').length;
+      out.push(dn>=g.length?`Hàng không mã cont ${cl(c)} của khách này đã xuất đủ ${dn}/${g.length}.`:`Đơn ${r} thuộc file cont ${cl(c)} chỉ có số kiện: còn ${g.length-dn}/${g.length} kiện chưa đếm. Kiện này nên QUÉT TEM (sẽ được tính), không phải dư.`)}
+    else{const dn=l.filter(b=>b.st==='xuat').length;if(dn>=l.length)out.push(`Đơn ${r} đã xuất đủ ${dn}/${l.length} kiện.`)}}
+  return out.join(' ')}
+function addExDlg(){exConf='';const refs=[...new Set(boxesOf(cur).map(b=>b.ref))];
+  showDlg(`<h3>Thêm kiện dư so với file</h3><p class="mute" style="margin-top:-6px">Thực tế nhiều kiện hơn file. Không cần quét, chỉ ghi số kiện.</p><label>Số kiện dư<input type="number" id="exq" inputmode="numeric" min="1" value="1"></label><label>Tổng kg các kiện này (nếu biết)<input type="number" id="exk" inputmode="decimal" min="0" step="0.1" placeholder="VD: 25"></label><label>Thuộc đơn (nếu biết)<select id="exr"><option value="">Không rõ đơn</option>${refs.map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select></label><label>Ghi chú<input type="text" id="exn" placeholder="VD: kiện phụ kiện, tem không có mã"></label><p id="exw" class="err" hidden></p><div class="acts"><button data-close>Hủy</button><button class="pri" data-act="exsave">Ghi kiện dư</button></div>`);setTimeout(()=>{const q=$('#exq');if(q){q.focus();q.select()}},50)}
 function exCard(slip,bx){const l=exNumbered(cur);if(!l.length)return'';const n=l.reduce((a,x)=>a+(x.qty||1),0);
   return`<div class="card" style="border:2px solid #f07800;margin-top:10px"><div class="row"><b class="grow" style="color:#e06a00">Dư so với file: ${n} kiện</b></div><p class="mute" style="margin:4px 0">File có ${bx.length} kiện, kiện dư đánh số tiếp theo.</p>${l.map(x=>{const mine=slip&&x.slip===slip.id;return`<button class="box card extra" ${mine?`data-exdel="${esc(x.slip+'|'+x.t)}"`:''}><span class="n">${exLbl(x)}</span><span><span class="c" style="display:block">${esc(exTxt(x))}${x.ref?' · đơn '+esc(x.ref):''}</span><span class="z">Dư so với file · ${x.kg?`${esc(x.kg)} kg · `:'chưa có kg · '}${esc(HOW[x.how]||x.how)}${x.note?' · '+esc(x.note):''}</span></span><span class="s">${mine?'✓ Phiếu này':'✓ '+esc(x.slip)}</span></button>`}).join('')}</div>`}
 function openSlipOf(cust){return[...S.slips.values()].find(s=>s.cust===cust&&!s.end)}
@@ -10608,7 +10618,7 @@ function custDyn(){
     const c0=list[0].cont,x=cst[ci.get(c0)],hd=c0!==lastC?`<div class="conth"><span>Cont ${esc(cl(c0))}</span><span>${filter==='left'?`còn ${x.n-x.out} kiện`:`đã xuất ${x.out}/${x.n}`}</span></div>`:'';lastC=c0;
     return hd+`<div class="ord"><span><b>${esc(ref)}</b>${catTxt(ref,o)?' · '+esc(catTxt(ref,o)):''}</span><span>${d}/${list.length}</span></div>`+vis.map(b=>{
       const inHere=slip&&b.slip===slip.id,cls=['box','card',inHere?'here':b.st==='xuat'?'gone':'',b.virt?'virt':'',b.id===lastId?'last':''].join(' ');
-      const code=refHTML(b);
+      const code=b.virt&&b.vk==='ol'&&b.scan2?`Kiện không mã · cont ${esc(cl(b.cont))} · mã <b>${esc(short(b.scan2))}</b>`:refHTML(b);
       const s=inHere?'✓ Phiếu này':b.st==='xuat'?'✓ '+esc(b.slip||'Đã xuất'):ST[b.st];
       return`<button class="${cls}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span class="c" style="display:block">${code}</span><span class="z">${esc(sizeTxt(b))}${tagsHTML(b)}</span></span><span class="s">${s}</span></button>`}).join('')}).join('')})()}`}
 
@@ -10754,8 +10764,9 @@ function handleScan(raw,how){
   const sU=norm(raw).toUpperCase(),refHit=[...S.orders.keys()].find(k=>k.length>=10&&sU.includes(k));
   if(refHit&&S.orders.get(refHit).cust!==cur)return wrongCust(slip,raw,S.orders.get(refHit).cust,`đơn ${refHit}`);
   if(boxLike(code)){const free=boxesOf(cur).filter(b=>b.virt&&!b.scan2&&b.st!=='xuat'&&!String(b.vk).startsWith('jp')&&(!refHit||b.ref===refHit));
-    if(free.length){const b=free[0];b.scan2=code;doShip(b,slip,how);const tot=boxesOf(cur).filter(x=>x.ref===b.ref),dn=tot.filter(x=>x.st==='xuat').length;
-      feedback('warn',`ĐÃ TÍNH (không kiểm được): đơn ${b.ref} (${dn}/${tot.length})`,`Đơn ${b.ref} (${dn}/${tot.length}). File không có mã kiện nên không kiểm được khách: nhìn tên trên tem.`,{h:'ĐÃ ĐẾM',m:'Không kiểm được khách',line:`Đã đếm · đơn …${b.ref.slice(-8)} (${dn}/${tot.length}) · nhìn tên trên tem`,ms:4000,acts:`<span class="fbacts"><button class="danger" data-ungo="${esc(b.id)}">Sai khách, gỡ ra</button><button data-close-big>Đúng, quét tiếp</button></span>`,act:`<button class="fbx" data-ungo="${esc(b.id)}">Gỡ</button>`});beep('nc');say('Kiện không mã, xem tem');return}}
+    if(free.length){const b=free[0];b.scan2=code;doShip(b,slip,how);
+      const grp=boxesOf(cur).filter(x=>x.virt&&x.cont===b.cont&&!String(x.vk).startsWith('jp')),dn=grp.filter(x=>x.st==='xuat').length,cn=cl(b.cont);
+      feedback('warn',`ĐÃ TÍNH (không kiểm được): hàng không mã cont ${cn} ${dn}/${grp.length}`,`File cont ${cn} chỉ có số kiện, không có mã từng thùng: máy đếm vào tổng của khách, không biết thuộc đơn nào. Nhìn tên khách trên tem.`,{h:'ĐÃ ĐẾM',m:`Cont ${cn} · ${dn}/${grp.length}`,line:`Đã đếm · cont ${cn} (không mã) ${dn}/${grp.length} · nhìn tên trên tem`,ms:4000,acts:`<span class="fbacts"><button class="danger" data-ungo="${esc(b.id)}">Sai khách, gỡ ra</button><button data-close-big>Đúng, quét tiếp</button></span>`,act:`<button class="fbx" data-ungo="${esc(b.id)}">Gỡ</button>`});beep('nc');say('Kiện không mã, xem tem');return}}
   if(boxLike(code)||refHit)return exScan(slip,raw,code,refHit||'',how);
   err(slip,raw,`Mã ${code} không có trong danh sách hàng`)}
 function wrongCust(slip,raw,c,det){const nm=zinfo(c).nm;slip.errs.push({t:Date.now(),raw:String(raw).slice(0,120),msg:`Thùng của KHÁCH KHÁC: ${CL(c)} · ${det}`});saveSlip(slip);
@@ -10763,11 +10774,13 @@ function wrongCust(slip,raw,c,det){const nm=zinfo(c).nm;slip.errs.push({t:Date.n
 function maybeSame(r,b){if(tab==='ship'){feedback('warn','Có thể cùng khách: '+zinfo(b.cust).nm,'',false);bigRes('warn','CÓ THỂ CÙNG KHÁCH?',zinfo(b.cust).nm,`Thùng thuộc ${CL(b.cust)} · đơn ${b.ref} · kiện ${b.pkg}. ${r.why}.`,0,`<span class="fbacts"><button class="pri" data-pmerge="${esc(r.k)}" data-then="${esc(b.id)}">Gộp và tính vào phiếu</button><button data-pno="${esc(r.k)}" data-nobox="${esc(b.id)}">Không</button></span>`);beep('dup');say('Có thể cùng khách');return}
   fbCls='warn big';fbSt=null;fbHTML=`CÓ THỂ CÙNG KHÁCH: ${esc(zinfo(b.cust).nm)}<small>Thùng thuộc ${esc(CL(b.cust))} · đơn ${esc(b.ref)} · kiện ${esc(b.pkg)}. ${esc(r.why)}.</small><span class="fbacts"><button class="pri" data-pmerge="${esc(r.k)}" data-then="${esc(b.id)}">Gộp và tính vào phiếu</button><button data-pno="${esc(r.k)}" data-nobox="${esc(b.id)}">Không</button></span>`;
   const f=$('#fb');if(f){f.className='fb '+fbCls;f.style.background='';f.style.color='';f.innerHTML=fbHTML}beep('dup');say('Có thể cùng khách')}
+/* quét lại kiện đã xuất ở phiếu trước: không cộng, ghi lỗi phiếu, báo rõ ĐÃ XUẤT RỒI */
+function shipped(slip,raw,msg,sid){slip.errs.push({t:Date.now(),raw:String(raw).slice(0,120),msg});saveSlip(slip);feedback('bad',msg,`Đã tính ở phiếu ${sid}, không cộng vào phiếu này, không cần thêm tay.`,{h:'ĐÃ XUẤT RỒI',m:'Phiếu '+sid,line:`✗ Đã xuất ở phiếu ${sid} · không cần thêm tay`,ms:3000});beep(false);rerender()}
 function err(slip,raw,msg){slip.errs.push({t:Date.now(),raw:String(raw).slice(0,120),msg});saveSlip(slip);feedback('bad','SAI: '+msg,msg+'. Không tính vào phiếu.',{h:'KHÔNG TÍNH',m:'',line:'✗ '+msg,ms:3000});beep(false);rerender()}
 function pickBox(b,how,raw){if(tab==='zone')return zoneBox(b,how,raw);if(tab==='recv')return recvBox(b,how);const slip=openSlipOf(cur);if(!slip||!b)return;
   if(b.cust!==cur){const r=revBetween(b.cust,cur);if(r)return maybeSame(r,b);return wrongCust(slip,raw||b.code,b.cust,`đơn ${b.ref} · kiện ${b.pkg}`)}
-  if(b.st==='xuat'&&b.slip===slip.id){feedback('warn',`Đã quét rồi: kiện ${b.pkg} · ${short(b.code||b.scan2)}`,`Đã có trong phiếu, không tính lại. Lần trùng thứ ${dupN(b)+1}.`,{h:'ĐÃ QUÉT RỒI',m:'Kiện '+b.pkg,line:`Đã quét rồi · kiện ${b.pkg}, không tính lại`});addDup(b,'Xuất '+slip.id);beep('dup');rerender();return}
-  if(b.st==='xuat')return err(slip,raw||b.code,`Thùng đã xuất trước đó ở phiếu ${b.slip} (${fmt(b.t)})`);
+  if(b.st==='xuat'&&b.slip===slip.id){feedback('warn',`Quét trùng, kiện này đã tính rồi: kiện ${b.pkg} · ${short(b.code||b.scan2)}`,`Kiện này đã tính trong phiếu, không cộng thêm, không cần thêm tay. Lần trùng thứ ${dupN(b)+1}.`,{h:'QUÉT TRÙNG',m:'Đã tính rồi · không cộng thêm',line:`Quét trùng · ${b.virt?'kiện không mã':'kiện '+b.pkg} đã tính rồi, không cộng thêm`});addDup(b,'Xuất '+slip.id);beep('dup');rerender();return}
+  if(b.st==='xuat')return shipped(slip,raw||b.code,`Thùng đã xuất trước đó ở phiếu ${b.slip} (${fmt(b.t)})`,b.slip);
   doShip(b,slip,how);const bx=boxesOf(cur),left=bx.filter(x=>x.st!=='xuat').length;
   feedback('ok',left?`ĐÚNG: kiện ${b.pkg} · ${b.name}`:'ĐỦ HÀNG! Đã quét hết thùng của khách',`${b.name} · đơn ${b.ref}${left?'':' · còn kiện dư thì quét tiếp hoặc vào Thêm…'}`,{h:left?'ĐÚNG':'ĐỦ HÀNG',m:'Kiện '+b.pkg,line:left?`✓ Kiện ${b.pkg} · ${b.name}`:'✓ Đủ hàng: đã quét hết thùng trong file'});beep(true)}
 function doShip(b,slip,how,note){b.prev=b.st;b.st='xuat';b.slip=slip.id;b.t=Date.now();b.how=how;b.note=note||'';slip.items.push({id:b.id,t:b.t,how});lastId=b.id;saveBox(b);saveSlip(slip);rerender()}
@@ -10787,8 +10800,8 @@ function attachVideo(){const v=$('#vid');if(v&&stream&&v.srcObject!==stream){v.s
 function camFail(e){camOn=false;if(tab==='ship'){camBad=true;feedback('warn','Không mở được camera · bấm Chụp ảnh mã','',false);renderCust();return}feedback('warn','Không mở được camera trực tiếp ở trang này.','Dùng nút "Chụp ảnh mã" (mở camera điện thoại, chụp là đọc), gõ số cuối mã, hoặc máy quét cầm tay.');const p=$('#lPhoto');if(p)p.classList.add('pri')}
 function stopCam(re){clearTimeout(loopT);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;camOn=false;torchOn=false;if(re)updCamUI()}
 async function toggleTorch(){if(!track)return;try{torchOn=!torchOn;await track.applyConstraints({advanced:[{torch:torchOn}]});$('#bTorch').textContent=torchOn?'Tắt đèn':'Đèn flash'}catch(e){torchOn=false;toast('Máy này không bật được đèn từ trình duyệt')}}
-async function loop(){if(!camOn)return;const v=$('#vid');
-  try{if(v&&v.readyState>=2){const vals=await decodeSource(v,v.videoWidth,v.videoHeight,720);lastSrc={src:v,w:v.videoWidth,h:v.videoHeight};vals.forEach(x=>handleScan(x,'quet'))}}catch(e){}
+async function loop(){if(!camOn)return;if(dlg.open){loopT=setTimeout(loop,300);return}const v=$('#vid');
+  try{if(v&&v.readyState>=2){const vals=await decodeSource(v,v.videoWidth,v.videoHeight,720);lastSrc={src:v,w:v.videoWidth,h:v.videoHeight};if(!dlg.open)vals.forEach(x=>handleScan(x,'quet'))}}catch(e){}
   loopT=setTimeout(loop,180)}
 let lastSrc=null;
 function mkThumb(){try{if(!lastSrc)return'';const{src,w,h}=lastSrc,k=Math.min(1,720/w),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.6)}catch(e){return''}}
@@ -11192,6 +11205,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     case'addex':addExDlg();break;
     case'more':moreDlg();break;
     case'exsave':{const slip=openSlipOf(cur);if(!slip){closeDlg();break}const q=parseInt($('#exq').value);if(!(q>=1&&q<=999)){toast('Nhập số kiện dư (1 trở lên)');break}
+      {const r=$('#exr').value,n=$('#exn').value.trim(),w=exWarn(r,n),k=q+'|'+r+'|'+n;if(w&&exConf!==k){exConf=k;const e=$('#exw');e.hidden=false;e.innerHTML=`<b>Kiểm tra lại:</b> ${esc(w)} Có chắc là kiện dư? Bấm "Ghi kiện dư" lần nữa để vẫn thêm.`;beep('dup');break}}
       const kg=Math.max(0,parseFloat(String($('#exk').value).replace(',','.'))||0);slip.extra=exOf(slip).concat({t:Date.now(),how:'tay',qty:q,raw:'',ref:$('#exr').value,note:$('#exn').value.trim(),kg:Math.round(kg*100)/100});saveSlip(slip);closeDlg();const l=exNumbered(cur),me=l[l.length-1];
       feedback('extra',`ĐÃ GHI ${q} KIỆN DƯ SO VỚI FILE · #${exLbl(me)}`,[me.ref&&'Đơn '+me.ref,me.note||'Nhập tay'].filter(Boolean).join(' · '));beep('nc');rerender();break}
     case'closeSlip':closeSlip();break;
