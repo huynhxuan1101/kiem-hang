@@ -10488,8 +10488,8 @@ function exNumbered(c){let n=boxesOf(c).length;const l=[];for(const s of S.slips
 const exLbl=x=>x.from===x.to?String(x.from):`${x.from}–${x.to}`,exTxt=x=>x.raw?x.raw:`${x.qty} kiện nhập tay`;
 function exScan(slip,raw,code,ref,how){
   for(const s of S.slips.values())for(const x of exOf(s))if(x.raw===code){
-    if(s.id===slip.id){feedback('warn',`Đã quét rồi, ĐÃ TÍNH: kiện dư ${short(code)}`,'Kiện dư này ĐÃ TÍNH trong phiếu, không cần thêm tay.',{h:'ĐÃ TÍNH',m:'Quét trùng · không cần thêm tay',line:`Đã tính rồi · kiện dư ${short(code)} · không cần thêm tay`});beep('dup');rerender();return}
-    return err(slip,raw,`Kiện dư ${code} đã xuất trước đó ở phiếu ${s.id}`)}
+    if(s.id===slip.id){feedback('warn',`Quét trùng, đã tính rồi: kiện dư ${short(code)}`,'Kiện dư này đã tính trong phiếu, không cộng thêm, không cần thêm tay.',{h:'QUÉT TRÙNG',m:'Đã tính rồi · không cộng thêm',line:`Quét trùng · kiện dư ${short(code)} đã tính rồi, không cộng thêm`});beep('dup');rerender();return}
+    return shipped(slip,raw,`Kiện dư ${code} đã xuất trước đó ở phiếu ${s.id}`,s.id)}
   slip.extra=exOf(slip).concat({t:Date.now(),how,qty:1,raw:code,ref:ref||'',note:''});saveSlip(slip);
   const l=exNumbered(cur),me=l[l.length-1],bx=boxesOf(cur),left=bx.filter(b=>b.st!=='xuat').length;
   feedback('extra big',`KIỆN DƯ SO VỚI FILE · #${me.from}`,`${short(code)}${ref?' · đơn '+ref:''} · không có trong file (${bx.length} kiện). Đã ghi là dư, tính cho khách này.`,{h:'KIỆN DƯ',m:'#'+me.from,line:`Dư #${me.from} · ${short(code)} · tính cho khách này`});beep('nc');say('Kiện dư');rerender()}
@@ -10618,7 +10618,7 @@ function custDyn(){
     const c0=list[0].cont,x=cst[ci.get(c0)],hd=c0!==lastC?`<div class="conth"><span>Cont ${esc(cl(c0))}</span><span>${filter==='left'?`còn ${x.n-x.out} kiện`:`đã xuất ${x.out}/${x.n}`}</span></div>`:'';lastC=c0;
     return hd+`<div class="ord"><span><b>${esc(ref)}</b>${catTxt(ref,o)?' · '+esc(catTxt(ref,o)):''}</span><span>${d}/${list.length}</span></div>`+vis.map(b=>{
       const inHere=slip&&b.slip===slip.id,cls=['box','card',inHere?'here':b.st==='xuat'?'gone':'',b.virt?'virt':'',b.id===lastId?'last':''].join(' ');
-      const code=refHTML(b);
+      const code=b.virt&&b.vk==='ol'&&b.scan2?`Kiện không mã · cont ${esc(cl(b.cont))} · mã <b>${esc(short(b.scan2))}</b>`:refHTML(b);
       const s=inHere?'✓ Phiếu này':b.st==='xuat'?'✓ '+esc(b.slip||'Đã xuất'):ST[b.st];
       return`<button class="${cls}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span class="c" style="display:block">${code}</span><span class="z">${esc(sizeTxt(b))}${tagsHTML(b)}</span></span><span class="s">${s}</span></button>`}).join('')}).join('')})()}`}
 
@@ -10774,11 +10774,13 @@ function wrongCust(slip,raw,c,det){const nm=zinfo(c).nm;slip.errs.push({t:Date.n
 function maybeSame(r,b){if(tab==='ship'){feedback('warn','Có thể cùng khách: '+zinfo(b.cust).nm,'',false);bigRes('warn','CÓ THỂ CÙNG KHÁCH?',zinfo(b.cust).nm,`Thùng thuộc ${CL(b.cust)} · đơn ${b.ref} · kiện ${b.pkg}. ${r.why}.`,0,`<span class="fbacts"><button class="pri" data-pmerge="${esc(r.k)}" data-then="${esc(b.id)}">Gộp và tính vào phiếu</button><button data-pno="${esc(r.k)}" data-nobox="${esc(b.id)}">Không</button></span>`);beep('dup');say('Có thể cùng khách');return}
   fbCls='warn big';fbSt=null;fbHTML=`CÓ THỂ CÙNG KHÁCH: ${esc(zinfo(b.cust).nm)}<small>Thùng thuộc ${esc(CL(b.cust))} · đơn ${esc(b.ref)} · kiện ${esc(b.pkg)}. ${esc(r.why)}.</small><span class="fbacts"><button class="pri" data-pmerge="${esc(r.k)}" data-then="${esc(b.id)}">Gộp và tính vào phiếu</button><button data-pno="${esc(r.k)}" data-nobox="${esc(b.id)}">Không</button></span>`;
   const f=$('#fb');if(f){f.className='fb '+fbCls;f.style.background='';f.style.color='';f.innerHTML=fbHTML}beep('dup');say('Có thể cùng khách')}
+/* quét lại kiện đã xuất ở phiếu trước: không cộng, ghi lỗi phiếu, báo rõ ĐÃ XUẤT RỒI */
+function shipped(slip,raw,msg,sid){slip.errs.push({t:Date.now(),raw:String(raw).slice(0,120),msg});saveSlip(slip);feedback('bad',msg,`Đã tính ở phiếu ${sid}, không cộng vào phiếu này, không cần thêm tay.`,{h:'ĐÃ XUẤT RỒI',m:'Phiếu '+sid,line:`✗ Đã xuất ở phiếu ${sid} · không cần thêm tay`,ms:3000});beep(false);rerender()}
 function err(slip,raw,msg){slip.errs.push({t:Date.now(),raw:String(raw).slice(0,120),msg});saveSlip(slip);feedback('bad','SAI: '+msg,msg+'. Không tính vào phiếu.',{h:'KHÔNG TÍNH',m:'',line:'✗ '+msg,ms:3000});beep(false);rerender()}
 function pickBox(b,how,raw){if(tab==='zone')return zoneBox(b,how,raw);if(tab==='recv')return recvBox(b,how);const slip=openSlipOf(cur);if(!slip||!b)return;
   if(b.cust!==cur){const r=revBetween(b.cust,cur);if(r)return maybeSame(r,b);return wrongCust(slip,raw||b.code,b.cust,`đơn ${b.ref} · kiện ${b.pkg}`)}
-  if(b.st==='xuat'&&b.slip===slip.id){feedback('warn',`Đã quét rồi, kiện này ĐÃ TÍNH: kiện ${b.pkg} · ${short(b.code||b.scan2)}`,`Kiện này ĐÃ TÍNH trong phiếu, không cần thêm tay. Lần trùng thứ ${dupN(b)+1}.`,{h:'ĐÃ TÍNH',m:'Quét trùng · không cần thêm tay',line:`Đã tính rồi · ${b.virt?'kiện không mã':'kiện '+b.pkg} · không cần thêm tay`});addDup(b,'Xuất '+slip.id);beep('dup');rerender();return}
-  if(b.st==='xuat')return err(slip,raw||b.code,`Thùng đã xuất trước đó ở phiếu ${b.slip} (${fmt(b.t)}), ĐÃ TÍNH rồi, không cần thêm tay`);
+  if(b.st==='xuat'&&b.slip===slip.id){feedback('warn',`Quét trùng, kiện này đã tính rồi: kiện ${b.pkg} · ${short(b.code||b.scan2)}`,`Kiện này đã tính trong phiếu, không cộng thêm, không cần thêm tay. Lần trùng thứ ${dupN(b)+1}.`,{h:'QUÉT TRÙNG',m:'Đã tính rồi · không cộng thêm',line:`Quét trùng · ${b.virt?'kiện không mã':'kiện '+b.pkg} đã tính rồi, không cộng thêm`});addDup(b,'Xuất '+slip.id);beep('dup');rerender();return}
+  if(b.st==='xuat')return shipped(slip,raw||b.code,`Thùng đã xuất trước đó ở phiếu ${b.slip} (${fmt(b.t)})`,b.slip);
   doShip(b,slip,how);const bx=boxesOf(cur),left=bx.filter(x=>x.st!=='xuat').length;
   feedback('ok',left?`ĐÚNG: kiện ${b.pkg} · ${b.name}`:'ĐỦ HÀNG! Đã quét hết thùng của khách',`${b.name} · đơn ${b.ref}${left?'':' · còn kiện dư thì quét tiếp hoặc vào Thêm…'}`,{h:left?'ĐÚNG':'ĐỦ HÀNG',m:'Kiện '+b.pkg,line:left?`✓ Kiện ${b.pkg} · ${b.name}`:'✓ Đủ hàng: đã quét hết thùng trong file'});beep(true)}
 function doShip(b,slip,how,note){b.prev=b.st;b.st='xuat';b.slip=slip.id;b.t=Date.now();b.how=how;b.note=note||'';slip.items.push({id:b.id,t:b.t,how});lastId=b.id;saveBox(b);saveSlip(slip);rerender()}
@@ -10798,8 +10800,8 @@ function attachVideo(){const v=$('#vid');if(v&&stream&&v.srcObject!==stream){v.s
 function camFail(e){camOn=false;if(tab==='ship'){camBad=true;feedback('warn','Không mở được camera · bấm Chụp ảnh mã','',false);renderCust();return}feedback('warn','Không mở được camera trực tiếp ở trang này.','Dùng nút "Chụp ảnh mã" (mở camera điện thoại, chụp là đọc), gõ số cuối mã, hoặc máy quét cầm tay.');const p=$('#lPhoto');if(p)p.classList.add('pri')}
 function stopCam(re){clearTimeout(loopT);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;camOn=false;torchOn=false;if(re)updCamUI()}
 async function toggleTorch(){if(!track)return;try{torchOn=!torchOn;await track.applyConstraints({advanced:[{torch:torchOn}]});$('#bTorch').textContent=torchOn?'Tắt đèn':'Đèn flash'}catch(e){torchOn=false;toast('Máy này không bật được đèn từ trình duyệt')}}
-async function loop(){if(!camOn)return;const v=$('#vid');
-  try{if(v&&v.readyState>=2){const vals=await decodeSource(v,v.videoWidth,v.videoHeight,720);lastSrc={src:v,w:v.videoWidth,h:v.videoHeight};vals.forEach(x=>handleScan(x,'quet'))}}catch(e){}
+async function loop(){if(!camOn)return;if(dlg.open){loopT=setTimeout(loop,300);return}const v=$('#vid');
+  try{if(v&&v.readyState>=2){const vals=await decodeSource(v,v.videoWidth,v.videoHeight,720);lastSrc={src:v,w:v.videoWidth,h:v.videoHeight};if(!dlg.open)vals.forEach(x=>handleScan(x,'quet'))}}catch(e){}
   loopT=setTimeout(loop,180)}
 let lastSrc=null;
 function mkThumb(){try{if(!lastSrc)return'';const{src,w,h}=lastSrc,k=Math.min(1,720/w),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.6)}catch(e){return''}}
