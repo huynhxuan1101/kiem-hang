@@ -10626,13 +10626,11 @@ function custDyn(){
   const out=bx.filter(b=>b.st==='xuat').length,here=slip?bx.filter(b=>b.slip===slip.id).length:0,left=bx.length-out;
   const groups={};bx.forEach(b=>(groups[b.ref]=groups[b.ref]||[]).push(b));
   const show=b=>filter==='all'||(filter==='left'&&b.st!=='xuat')||(filter==='here'&&slip&&b.slip===slip.id);
-  const jpGroups={};bx.filter(b=>b.virt&&b.scan2).forEach(b=>{const g=b.scan2.split('-')[0];jpGroups[g]=(jpGroups[g]||0)+1});
   return `${slip?''
   :`<div class="stat"><div><b>${bx.length}</b><span>Tổng thùng</span></div><div><b>${out}</b><span>Đã xuất</span></div><div><b>${left}</b><span>Còn lại</span></div></div>
     ${left?`<button class="pri" style="width:100%;min-height:54px;font-size:18px" data-act="start">Bắt đầu phiếu xuất mới</button><p class="mute" style="text-align:center;margin:4px 0 0">Bấm để mở phiếu và quét</p>`:`<p class="card" style="color:var(--ok);font-weight:700">Khách này đã xuất đủ tất cả thùng.</p><button style="width:100%" data-act="start">Còn kiện dư? Mở phiếu xuất kiện dư</button>`}`}
   ${exCard(slip,bx)}
   ${rv.length?`<p style="margin:12px 0 0"><b>Có thể cùng khách</b> <span class="mute">(chưa gộp)</span></p>${rv.map(r=>revCard(r)).join('')}`:''}
-  ${Object.keys(jpGroups).length?`<p class="mute">Nhóm mã giường/家配 đã quét: ${Object.entries(jpGroups).map(([g,n])=>`<b>${esc(g)}</b>: ${n} thùng`).join(' · ')}</p>`:''}
   ${slip&&slip.errs.length?`<details class="card"><summary><b style="color:var(--bad)">${slip.errs.length} lần quét lỗi trong phiếu này</b></summary>${slip.errs.slice().reverse().map(e=>`<div class="err">${esc(fmt(e.t).slice(11))} · <code>${esc(e.raw)}</code><br>${esc(e.msg)}</div>`).join('')}</details>`:''}
   <div class="chips">${[['all','Tất cả'],['left','Còn thiếu'],...(slip?[['here','Trong phiếu này']]:[])].map(([k,l])=>`<button data-filter="${k}" aria-pressed="${filter===k}">${l}</button>`).join('')}</div>
   ${(()=>{const cst=contStat(bx),ci=new Map(cst.map((x,i)=>[x.c,i]));let lastC=null;return Object.entries(groups).sort((a,b)=>(ci.get(a[1][0].cont)-ci.get(b[1][0].cont))||(a[0]<b[0]?-1:a[0]>b[0]?1:0)).map(([ref,list])=>{const o=S.orders.get(ref)||{},vis=list.filter(show);if(!vis.length)return'';const d=list.filter(b=>b.st==='xuat').length;
