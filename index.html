@@ -139,6 +139,7 @@ nav.tabs .dot{position:absolute;top:6px;right:10%;margin:0}
 .ctl3>*{width:100%;padding:6px 8px;font-size:15px}
 #big{position:fixed;left:0;right:0;top:0;bottom:60px;z-index:50;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px;color:#fff;background:var(--ok);transition:transform .35s ease-in,opacity .35s ease-in;transform-origin:50% 30%}
 #big[hidden]{display:none}
+#big.sm .h{font-size:clamp(40px,12vw,84px)}#big.sm .m{font-size:clamp(24px,7vw,44px);margin-top:6px}#big.sm .s{font-size:15px;margin-top:8px}#big.sm .t{margin-top:10px}
 #big.out{transform:scale(.15);opacity:0}
 #big .h{font-size:clamp(52px,17vw,120px);font-weight:800;line-height:1}
 #big .m{font-size:clamp(28px,9vw,56px);font-weight:700;line-height:1.1;margin-top:12px;overflow-wrap:anywhere}
@@ -10505,7 +10506,7 @@ const cl=c=>{const x=(S.kv.conts||{})[c];return(x&&(x.lbl||lblOf(x.file)))||c};
 /* ================= UI state ================= */
 let tab='ship',zcur=null,zsum=false,cur=null,filter='all',lastId=null,custQ='';
 const V=$('#view');
-document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{stopCam();hideBig();tab=b.dataset.tab;fbHTML='';fbCls='';fbSt=null;if(tab!=='ship')cur=null;rcust=null;if(tab!=='zone'){zcur=null;zsum=false}render();scrollTo(0,0)});
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{stopCam();bigPend=null;hideBig();tab=b.dataset.tab;fbHTML='';fbCls='';fbSt=null;if(tab!=='ship')cur=null;rcust=null;if(tab!=='zone'){zcur=null;zsum=false}render();scrollTo(0,0)});
 function setTabs(){document.querySelectorAll('nav.tabs button').forEach(b=>{b.setAttribute('aria-current',b.dataset.tab===(tab==='zone'?'recv':tab));if(b.dataset.tab==='data'){const d=b.querySelector('.dot');if(d)d.remove();if(REV.length)b.insertAdjacentHTML('beforeend',`<span class="dot">${REV.length}</span>`)}})}
 
 function backupBanner(){const d=S.kv.dirty,el=$('#bk');el.innerHTML='';return;/* Huynh 15/12: tự sao lưu khi cần, không hiện nhắc */
@@ -10563,11 +10564,14 @@ function moreDlg(){showDlg(`<div class="more"><h3>Thêm cách quét</h3>
   $('#photo2').onchange=e=>{const fl=e.target.files[0];e.target.value='';closeDlg();if(fl)decodePhoto(fl)};
   $('#pick2').onchange=async e=>{const fs=[...e.target.files];e.target.value='';closeDlg();for(const fl of fs){await decodePhoto(fl);if(fs.length>1)await new Promise(r=>setTimeout(r,2300))}};
   wireTyper()}
-let bigT=0,bigT2=0;
-function bigRes(kind,h,m,s,ms,acts){const o=$('#big');if(!o)return;clearTimeout(bigT);clearTimeout(bigT2);o.className=kind;o.hidden=false;
+let bigT=0,bigT2=0,redUntil=0,bigPend=null;
+function bigRes(kind,h,m,s,ms,acts){const o=$('#big');if(!o)return;clearTimeout(bigT);clearTimeout(bigT2);
+  /* camera đang bật: chừa khung camera ở trên để vẫn ngắm được kiện kế tiếp */
+  const c=$('#cam'),r=camOn&&c&&c.classList.contains('on')?c.getBoundingClientRect():null,top=r&&r.bottom>40?Math.round(r.bottom+4):0;
+  o.style.top=top+'px';o.className=kind+(top?' sm':'');o.hidden=false;redUntil=kind==='bad'?Date.now()+(ms||2000):0;
   o.innerHTML=`<div class="h">${esc(h)}</div>${m?`<div class="m">${esc(m)}</div>`:''}${s?`<div class="s">${esc(s)}</div>`:''}${acts||'<div class="t">Chạm để đóng</div>'}`;
   if(!acts)bigT=setTimeout(hideBig,ms||2000)}
-function hideBig(){const o=$('#big');if(!o||o.hidden)return;clearTimeout(bigT);o.classList.add('out');clearTimeout(bigT2);bigT2=setTimeout(()=>{o.hidden=true;o.classList.remove('out')},350)}
+function hideBig(){redUntil=0;const p=bigPend;bigPend=null;if(p&&tab==='ship'&&cur)return p();const o=$('#big');if(!o||o.hidden)return;clearTimeout(bigT);o.classList.add('out');clearTimeout(bigT2);bigT2=setTimeout(()=>{o.hidden=true;o.classList.remove('out')},350)}
 $('#big').addEventListener('click',e=>{if(!e.target.closest('button')||e.target.closest('[data-pmerge],[data-pno]'))setTimeout(hideBig,0)});
 /* máy quét cầm tay (bàn phím) khi không có ô gõ nào đang mở */
 {let buf='',last=0;document.addEventListener('keydown',e=>{if(tab!=='ship'||!cur||dlg.open||!openSlipOf(cur))return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;const n=performance.now();
@@ -10608,8 +10612,11 @@ function custDyn(){
       return`<button class="${cls}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span class="c" style="display:block">${code}</span><span class="z">${esc(sizeTxt(b))}${tagsHTML(b)}</span></span><span class="s">${s}</span></button>`}).join('')}).join('')})()}`}
 
 let fbSt=null;let fbHTML='Sẵn sàng. Bật camera, chụp ảnh mã hoặc gõ mã.',fbCls='';
-function feedback(cls,msg,sub,big){if(tab==='ship'){const k=(cls||'').split(' ').filter(x=>x!=='big')[0]||'';fbCls=k;fbSt=null;fbHTML=esc(big&&big.line||msg);const f=$('#fb');if(f){f.className='fb1 '+k;f.innerHTML=`<span>${fbHTML}</span>`}
-    if(k&&big!==false)bigRes(k,big&&big.h||msg,big&&big.m||'',sub||'',big&&big.ms);return}
+function feedback(cls,msg,sub,big){if(tab==='ship'){const k=(cls||'').split(' ').filter(x=>x!=='big')[0]||'';
+    const show=()=>{fbCls=k;fbSt=null;fbHTML=esc(big&&big.line||msg);const f=$('#fb');if(f){f.className='fb1 '+k;f.innerHTML=`<span>${fbHTML}</span>`}
+      if(k&&big!==false)bigRes(k,big&&big.h||msg,big&&big.m||'',sub||'',big&&big.ms)};
+    /* đang hiện SAI KHÁCH (đỏ): kết quả kế tiếp vẫn được tính ngay, chỉ hiện sau khi màn đỏ hết giờ để không bị đè */
+    if(redUntil>Date.now()&&k!=='bad'){bigPend=show;return}show();return}
   fbCls=cls;fbHTML=esc(msg)+(sub?`<small>${esc(sub)}</small>`:'');const f=$('#fb');fbSt=null;if(f){f.style.background='';f.style.color='';f.className='fb '+cls;f.innerHTML=fbHTML;f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}}
 let ac;
 function beep(k){if(k===true)k='ok';if(k===false)k='bad';if(S.kv.snd!==false)try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;const tone=(f,s,d)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(ac.destination);o.start(t+s);o.stop(t+s+d)};
