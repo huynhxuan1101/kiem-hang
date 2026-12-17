@@ -51,6 +51,8 @@ nav.tabs button[aria-current=true]{color:var(--acc);font-weight:700;box-shadow:i
 .stat div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .stat b{display:block;font-size:26px;line-height:1.1}
 .stat span{font-size:13px;color:var(--mute)}
+.stat i.kgl{display:block;font-style:normal;font-weight:700;font-size:16px;margin-top:2px}
+.stat i.kgn{display:block;font-style:normal;font-size:11px;color:#e06a00}
 .scan{position:sticky;top:0;z-index:20;background:var(--bg);padding:8px 0 6px;margin:0 -14px;padding-inline:14px}
 .cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/10;max-height:34vh;width:100%;display:none}
 .cam.on{display:block}
@@ -10452,6 +10454,8 @@ function histDlg(b){if(!b)return;const n=[...S.boxes.values()].filter(x=>x.ref==
   ${L('Quét lỗi',errs.length?errs.map(({s,e})=>`${esc(fmt(e.t))} · phiếu <b>${esc(s.id)}</b> (${esc(CL(s.cust))})<br><span class="mute">${esc(e.msg)}</span>`).join('<br>'):'<span class="mute">Không có</span>')}
   <div class="acts"><button data-close>Đóng</button></div>`)}
 const kgF=x=>Math.round(x).toLocaleString('vi-VN');
+const kgSum=l=>{let kg=0,no=0;l.forEach(b=>{const g=Number(b&&b.gw)||0;kg+=g;if(!g)no++});return{kg,no}};
+const slipKg=s=>kgSum(s.items.map(i=>S.boxes.get(i.id)).filter(Boolean));
 function customers(){const m=new Map();for(const b of S.boxes.values()){let c=m.get(b.cust);if(!c)m.set(b.cust,c={name:b.cust,tot:0,out:0,kg:0,kgo:0,nokg:0,refs:new Set(),conts:new Set()});c.tot++;const g=Number(b.gw)||0;c.kg+=g;if(!g)c.nokg++;if(b.st==='xuat'){c.out++;c.kgo+=g}c.refs.add(b.ref);c.conts.add(b.cont)}return[...m.values()]}
 function boxesOf(cust){return[...S.boxes.values()].filter(b=>b.cust===cust).sort((a,b)=>a.ref<b.ref?-1:a.ref>b.ref?1:(a.pkg-b.pkg)||0)}
 /* Kiện dư so với file (17/12): không tạo thùng mới, lưu trong phiếu: slip.extra=[{t,how,qty,raw,ref,note}]; đánh số tiếp sau tổng kiện trong file */
@@ -10526,7 +10530,7 @@ function renderCust(){if(!fbHTML)fbHTML='Sẵn sàng. Bật camera, chụp ảnh
   <div id="dyn">${custDyn()}</div>`;
   if(slip){wireScan();updCamUI()}
   updEndbar()}
-function updEndbar(){const eb=$('#endbar');if(tab==='zone'&&zcur){eb.hidden=false;eb.innerHTML=`<button class="dark" data-act="zdone">Xong khu này · Xem tổng hợp</button>`;return}const slip=openSlipOf(cur);if(!slip||tab!=='ship'){eb.hidden=true;return}eb.hidden=false;eb.innerHTML=`<button class="dark" data-act="finish">Kết thúc phiếu (${slip.items.length} thùng${exN(slip)?` + ${exN(slip)} dư`:''})</button>`}
+function updEndbar(){const eb=$('#endbar');if(tab==='zone'&&zcur){eb.hidden=false;eb.innerHTML=`<button class="dark" data-act="zdone">Xong khu này · Xem tổng hợp</button>`;return}const slip=openSlipOf(cur);if(!slip||tab!=='ship'){eb.hidden=true;return}eb.hidden=false;eb.innerHTML=`<button class="dark" data-act="finish">Kết thúc phiếu (${slip.items.length} thùng${exN(slip)?` + ${exN(slip)} dư`:''}${(()=>{const k=slipKg(slip);return k.kg?` · ${kgF(k.kg)} kg`:''})()})</button>`}
 function updCamUI(){const c=$('#cam');if(!c)return;c.classList.toggle('on',camOn);const b=$('#bCam');b.textContent=camOn?'Tắt camera':'Bật camera';b.className=camOn?'dark':'pri';
   const t=$('#bTorch');t.disabled=!(camOn&&torchOK);t.textContent=torchOn?'Tắt đèn':'Đèn flash';if(camOn)attachVideo()}
 function custDyn(){
@@ -10535,7 +10539,7 @@ function custDyn(){
   const groups={};bx.forEach(b=>(groups[b.ref]=groups[b.ref]||[]).push(b));
   const show=b=>filter==='all'||(filter==='left'&&b.st!=='xuat')||(filter==='here'&&slip&&b.slip===slip.id);
   const jpGroups={};bx.filter(b=>b.virt&&b.scan2).forEach(b=>{const g=b.scan2.split('-')[0];jpGroups[g]=(jpGroups[g]||0)+1});
-  return `${slip?`<div class="stat"><div><b style="color:var(--ok)">${here}${exN(slip)?`<small style="color:#e06a00;font-size:.6em"> +${exN(slip)} dư</small>`:''}</b><span>Phiếu ${esc(slip.id)}</span></div><div><b>${out}</b><span>Đã xuất (tổng)</span></div><div><b style="color:${left?'var(--bad)':'var(--ok)'}">${left}</b><span>Còn thiếu</span></div></div>`
+  return `${slip?`<div class="stat"><div><b style="color:var(--ok)">${here}${exN(slip)?`<small style="color:#e06a00;font-size:.6em"> +${exN(slip)} dư</small>`:''}</b><span>Phiếu ${esc(slip.id)}</span>${(()=>{const k=slipKg(slip);return k.kg||k.no?`<i class="kgl" style="color:var(--ok)">${kgF(k.kg)} kg</i>${k.no?`<i class="kgn">${k.no} kiện chưa có kg</i>`:''}`:''})()}</div><div><b>${out}</b><span>Đã xuất (tổng)</span>${(()=>{const k=kgSum(bx.filter(b=>b.st==='xuat'));return k.kg?`<i class="kgl">${kgF(k.kg)} kg</i>`:''})()}</div><div><b style="color:${left?'var(--bad)':'var(--ok)'}">${left}</b><span>Còn thiếu</span></div></div>`
   :`<div class="stat"><div><b>${bx.length}</b><span>Tổng thùng</span></div><div><b>${out}</b><span>Đã xuất</span></div><div><b>${left}</b><span>Còn lại</span></div></div>
     ${left?`<button class="pri" style="width:100%;min-height:54px;font-size:18px" data-act="start">Bắt đầu phiếu xuất mới</button><p class="mute" style="text-align:center;margin:4px 0 0">Bấm để mở phiếu và quét</p>`:`<p class="card" style="color:var(--ok);font-weight:700">Khách này đã xuất đủ tất cả thùng.</p><button style="width:100%" data-act="start">Còn kiện dư? Mở phiếu xuất kiện dư</button>`}`}
   ${exCard(slip,bx)}
@@ -10929,14 +10933,14 @@ function zoneWB(){const wb=XLSX.utils.book_new(),zs=zCusts().map(z=>({z,...zStat
 function startSlip(){const s={id:newSlipId(),cust:cur,start:Date.now(),end:0,note:'',items:[],errs:[]};S.slips.set(s.id,s);saveSlip(s);fbHTML='Phiếu '+s.id+' đã mở. Bật camera hoặc chụp ảnh mã để quét.';fbCls='';filter='all';renderCust();startCam()}
 function finishDlg(){const slip=openSlipOf(cur);const bx=boxesOf(cur),miss=bx.filter(b=>b.st!=='xuat');const g={};miss.forEach(b=>(g[b.ref]=g[b.ref]||[]).push(b));
   showDlg(`<h3>Kết thúc phiếu ${esc(slip.id)}</h3>
-  <p>Phiếu này: <b style="color:var(--ok)">${slip.items.length} thùng</b>${exN(slip)?` + <b style="color:#e06a00">${exN(slip)} kiện dư so với file</b>`:''}. ${miss.length?`<b style="color:var(--bad)">Khách còn thiếu ${miss.length} thùng</b> chưa xuất:`:'<b style="color:var(--ok)">Khách đã đủ toàn bộ thùng.</b>'}</p>
+  <p>Phiếu này: <b style="color:var(--ok)">${slip.items.length} thùng${(()=>{const k=slipKg(slip);return k.kg?` · ${kgF(k.kg)} kg`:''})()}</b>${(()=>{const k=slipKg(slip);return k.no?` <span style="color:#e06a00">(${k.no} kiện chưa có kg)</span>`:''})()}${exN(slip)?` + <b style="color:#e06a00">${exN(slip)} kiện dư so với file</b>`:''}. ${miss.length?`<b style="color:var(--bad)">Khách còn thiếu ${miss.length} thùng</b> chưa xuất:`:'<b style="color:var(--ok)">Khách đã đủ toàn bộ thùng.</b>'}</p>
   ${miss.length?`<div class="mute" style="max-height:30vh;overflow:auto">${Object.entries(g).map(([r,l])=>`<div>• ${esc(r)} (${esc((S.orders.get(r)||{}).room||'')}): thiếu ${l.length}, kiện ${l.map(b=>esc(b.pkg)).join(', ')}</div>`).join('')}</div>`:''}
   ${slip.errs.length?`<p style="color:var(--bad)">${slip.errs.length} lần quét lỗi sẽ được ghi vào sheet "Lỗi quét".</p>`:''}
   <label>Ghi chú phiếu (xe, người nhận, lý do thiếu…)<textarea id="snote" rows="3">${esc(slip.note)}</textarea></label>
   <div class="acts">${slip.items.length||exN(slip)?'':'<button class="danger" data-act="dropSlip">Hủy phiếu trống</button>'}<button data-close>Quay lại quét</button><button class="pri" data-act="closeSlip" ${slip.items.length||exN(slip)?'':'disabled'}>Lưu phiếu & tải Excel</button></div>`)}
 async function closeSlip(){const slip=openSlipOf(cur);slip.note=$('#snote').value.trim();slip.end=Date.now();await saveSlip(slip);stopCam();closeDlg();fbHTML='Sẵn sàng.';fbCls='';
   await exportSlip(slip);render();
-  showDlg(`<h3>Đã lưu phiếu ${esc(slip.id)}</h3><p>${slip.items.length} thùng${exN(slip)?` + ${exN(slip)} kiện dư so với file`:''}. File Excel phiếu đã được tạo.</p><p class="mute">Nên sao lưu dữ liệu sau mỗi ngày làm việc (file .json, giữ trong Drive hoặc Zalo).</p><div class="acts"><button data-close>Để sau</button><button class="pri" data-act="backupShare">Sao lưu lên Drive</button></div>`)}
+  showDlg(`<h3>Đã lưu phiếu ${esc(slip.id)}</h3><p>${slip.items.length} thùng${(()=>{const k=slipKg(slip);return k.kg?` · ${kgF(k.kg)} kg`:''})()}${exN(slip)?` + ${exN(slip)} kiện dư so với file`:''}. File Excel phiếu đã được tạo.</p><p class="mute">Nên sao lưu dữ liệu sau mỗi ngày làm việc (file .json, giữ trong Drive hoặc Zalo).</p><div class="acts"><button data-close>Để sau</button><button class="pri" data-act="backupShare">Sao lưu lên Drive</button></div>`)}
 const notArr=c=>![...S.boxes.values()].some(b=>b.cont===c&&b.st!=='chua');
 function slipWB(s){const items=s.items.map(i=>S.boxes.get(i.id)).filter(Boolean);const rc={};for(const b of S.boxes.values())rc[b.ref]=(rc[b.ref]||0)+1;const kth=b=>`${b.pkg}/${rc[b.ref]||'?'}`,kgOf=l=>Math.round(l.reduce((t,b)=>t+(Number(b.gw)||0),0)*100)/100;
   const miss=boxesOf(s.cust).filter(b=>b.st!=='xuat');const wb=XLSX.utils.book_new();const ex=exNumbered(s.cust).filter(x=>x.slip===s.id),en=exN(s);
