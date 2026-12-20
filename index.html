@@ -10374,8 +10374,12 @@ async function gSlip(s){/* phiếu Excel → thư mục ngày của phiếu; ch�
   if(!gcid()||inClaude)return;const q=(S.kv.gq||[]).filter(x=>x!==s.id);
   if(gOK())try{await gPut(slipFile(s),xlsxBlob(slipWB(s)),s.end||s.start);kvSet('gq',q);toast('Phiếu đã lưu vào Drive');return}catch(e){}
   q.push(s.id);kvSet('gq',q)}
-async function gFlush(){let n=0;const day=S.kv.gday;try{for(const id of[...(S.kv.gq||[])]){const s=S.slips.get(id);
-  if(s)await gPut(slipFile(s),xlsxBlob(slipWB(s)),s.end||s.start);kvSet('gq',(S.kv.gq||[]).filter(x=>x!==id));if(s)n++}}finally{kvSet('gday',day)}return n}
+async function gFlush(){let n=0;const day=S.kv.gday;try{for(const id of[...(S.kv.gq||[])]){const s=typeof id==='string'?S.slips.get(id):null;
+  if(s)await gPut(slipFile(s),xlsxBlob(slipWB(s)),s.end||s.start);else if(id&&id.b)await gPut(id.n,id.b,id.at);kvSet('gq',(S.kv.gq||[]).filter(x=>x!==id));if(s||(id&&id.b))n++}}finally{kvSet('gday',day)}return n}
+async function gFile(name,blob){/* file Excel khác (nhận cont) → thư mục ngày; lỗi thì để hàng chờ */
+  if(!gcid()||inClaude)return;const at=Date.now();
+  try{await gPut(name,blob,at);toast('Đã lưu '+name+' vào Drive',3000)}
+  catch(e){kvSet('gq',[...(S.kv.gq||[]),{n:name,at,b:blob}]);toast('Chưa lên Drive được, file sẽ lên cùng lần sao lưu tới',4000)}}
 const gDayLink=()=>S.kv.gday?`https://drive.google.com/drive/folders/${S.kv.gday}`:'https://drive.google.com/drive/my-drive';
 async function driveBackup(data){
   if(inClaude){showDlg('<h3>Chưa lưu thẳng lên Drive ở đây</h3><p>Trong Claude không đăng nhập Google được. Mở app bằng link <b>huynhxuan1101.github.io/kiem-hang</b> trên Chrome rồi bấm lại.</p><div class="acts"><button data-close>Đóng</button></div>');return false}
@@ -10383,7 +10387,7 @@ async function driveBackup(data){
   try{const p=await gPut(name,new Blob([JSON.stringify(data)],{type:'application/json'}),d);let n=0,qe='';
     try{n=await gFlush()}catch(e){qe=e.message}
     toast('Đã lưu lên Drive',3000);
-    showDlg(`<h3>Đã lưu lên Google Drive</h3><p><b>${esc(p)}</b></p>${n?`<p>Kèm ${n} phiếu xuất Excel.</p>`:''}${qe?`<p style="color:var(--bad)">Còn ${(S.kv.gq||[]).length} phiếu chưa lên được: ${esc(qe)}</p>`:''}<div class="acts"><a class="btn" href="${gDayLink()}" target="_blank" rel="noopener">Mở thư mục trên Drive</a><button class="pri" data-close>Xong</button></div>`);return true}
+    showDlg(`<h3>Đã lưu lên Google Drive</h3><p><b>${esc(p)}</b></p>${n?`<p>Kèm ${n} file Excel (phiếu xuất, nhận cont).</p>`:''}${qe?`<p style="color:var(--bad)">Còn ${(S.kv.gq||[]).length} file chưa lên được: ${esc(qe)}</p>`:''}<div class="acts"><a class="btn" href="${gDayLink()}" target="_blank" rel="noopener">Mở thư mục trên Drive</a><button class="pri" data-close>Xong</button></div>`);return true}
   catch(e){$('#toast').style.display='none';showDlg(`<h3>Chưa lưu được lên Drive</h3><p style="color:var(--bad)">${esc(e.message||String(e))}</p><p class="mute">Có thể bấm "Tải file sao lưu về máy" để giữ tạm.</p><div class="acts"><button data-close>Đóng</button></div>`);return false}}
 function xlsxBlob(wb){return new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
 function sheet(aoa,widths){const ws=XLSX.utils.aoa_to_sheet(aoa);if(widths)ws['!cols']=widths.map(w=>({wch:w}));return ws}
@@ -11173,7 +11177,7 @@ function renderData(){const conts=S.kv.conts||{};const all=[...S.boxes.values()]
   ${zEditList()}
   <div class="card"><h3 style="margin-top:0">Cài đặt</h3><div class="ctl">${togBtns()}</div></div>
   <div class="card"><h3 style="margin-top:0">File tổng</h3><p class="mute">Trạng thái từng thùng (chưa nhận / đã nhận / đã xuất), tồn kho theo khách, danh sách phiếu.</p><button class="pri" data-act="master" ${all.length?'':'disabled'}>Tải file tổng (.xlsx)</button></div>
-  <div class="card"><h3 style="margin-top:0">Sao lưu</h3><p class="mute">Dữ liệu chỉ nằm trong trình duyệt của máy này. Sao lưu cuối mỗi ngày. ${gcid()?`Nút "Sao lưu lên Drive" lưu thẳng vào Google Drive, thư mục <b>kiemhang / tháng / ngày</b> (lần đầu và sau mỗi 1 giờ sẽ hiện khung Google để chạm chọn tài khoản). Phiếu xuất Excel cũng tự lưu vào thư mục ngày.${(S.kv.gq||[]).length?` <span style="color:#e06a00">${(S.kv.gq||[]).length} phiếu chờ lên Drive (lên cùng lần sao lưu tới).</span>`:''}`:'Nút "Sao lưu lên Drive" mở bảng chia sẻ của điện thoại: chọn Drive (hoặc Zalo) là xong.'} File .json dùng để khôi phục hoặc chuyển sang máy khác.<br>Lần sao lưu gần nhất: <b>${S.kv.lastBackup?esc(fmt(S.kv.lastBackup)):'chưa có'}</b>${S.kv.dirty?' · <span style="color:var(--bad)">có thay đổi chưa sao lưu</span>':''}</p>
+  <div class="card"><h3 style="margin-top:0">Sao lưu</h3><p class="mute">Dữ liệu chỉ nằm trong trình duyệt của máy này. Sao lưu cuối mỗi ngày. ${gcid()?`Nút "Sao lưu lên Drive" lưu thẳng vào Google Drive, thư mục <b>kiemhang / tháng / ngày</b> (lần đầu và sau mỗi 1 giờ sẽ hiện khung Google để chạm chọn tài khoản). Excel phiếu xuất và nhận cont cũng tự lưu vào thư mục ngày.${(S.kv.gq||[]).length?` <span style="color:#e06a00">${(S.kv.gq||[]).length} file chờ lên Drive (lên cùng lần sao lưu tới).</span>`:''}`:'Nút "Sao lưu lên Drive" mở bảng chia sẻ của điện thoại: chọn Drive (hoặc Zalo) là xong.'} File .json dùng để khôi phục hoặc chuyển sang máy khác.<br>Lần sao lưu gần nhất: <b>${S.kv.lastBackup?esc(fmt(S.kv.lastBackup)):'chưa có'}</b>${S.kv.dirty?' · <span style="color:var(--bad)">có thay đổi chưa sao lưu</span>':''}</p>
   <div class="row"><button class="pri" data-act="backupShare" ${all.length?'':'disabled'}>Sao lưu lên Drive</button><button data-act="backup" ${all.length?'':'disabled'}>Tải file sao lưu về máy</button>${gcid()&&S.kv.gday?`<a class="btn" href="${gDayLink()}" target="_blank" rel="noopener">Mở thư mục Drive</a>`:''}<label class="btn">Khôi phục từ file<input type="file" accept=".json,application/json" id="rest"></label></div></div>
   <div class="card"><h3 style="margin-top:0">Xóa dữ liệu quét, giữ file đã nạp</h3><p class="mute">Dùng sau khi quét thử. Mọi kiện về "chưa nhận"; xóa phiếu xuất, mã lạ, kiện chờ chọn đơn, quét trùng, kiểm khu. Giữ cont, khách, đơn, số khu, màu.</p><button class="danger" data-act="scanreset">Xóa dữ liệu quét</button></div>
   <div class="card"><h3 style="margin-top:0">Xóa hết dữ liệu</h3><p class="mute">Dùng khi bắt đầu lại từ đầu. Hãy sao lưu trước.</p><button class="danger" data-act="wipe">Xóa toàn bộ</button></div>
@@ -11289,7 +11293,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     case'runk':closeDlg();addRunk(pendingCode,'');if(qMode){nextWait('');break}feedback('bad big','Đã để riêng: mã lạ',pendingCode+' · kiểm tra sau.');rerender();break;
     case'tozone':stopCam();tab='zone';zcur=null;zsum=false;render();scrollTo(0,0);break;
     case'torecv':stopCam();tab='recv';render();break;
-    case'rxls':saveFile(`NhanCont_${stamp()}.xlsx`,xlsxBlob(recvWB()));break;
+    case'rxls':{const b=xlsxBlob(recvWB()),d=new Date();saveFile(`NhanCont_${stamp()}.xlsx`,b);gFile(`nhancont_${fnSafe(zConts().map(cl).join('-')||'cont')}_${pad(d.getHours())}h${pad(d.getMinutes())}.xlsx`,b);break}
     case'zshow':kvSet('zshow',!zOn());if(tab==='data'){render();break}fbHTML='';fbCls='';fbSt=null;render();break;
     case'snd':kvSet('snd',S.kv.snd===false);if(tab==='recv')rerender();else render();break;
     case'vib':kvSet('vib',S.kv.vib===false);if(tab==='recv')rerender();else render();break;
