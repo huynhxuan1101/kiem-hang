@@ -10339,7 +10339,7 @@ async function saveFile(name,blob){
     catch(e){toast(e&&e.code==='declined'?'Đã hủy tải file':e&&e.code==='host_unavailable'?'Ứng dụng Claude không lưu được file: mở link bằng Chrome.':'Không tải được: '+(e&&(e.code||e.message)),5000);return false}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Đã tải '+name);return true}
 /* ================= Google Drive (sao lưu thẳng) ================= */
-const GCID='';/* Client ID Google OAuth (Web) của Huynh, origin https://huynhxuan1101.github.io */
+const GCID='443492411518-0fktvqo5j4n5q44h9frtvsmu7muqk2j7.apps.googleusercontent.com';/* Client ID Google OAuth (Web) của Huynh, origin https://huynhxuan1101.github.io */
 const gcid=()=>S.kv.gcid||GCID;
 const DRV='https://www.googleapis.com/drive/v3/files',FOLDER='application/vnd.google-apps.folder';
 let gTok=null,gCli=null,gLoad=null;
