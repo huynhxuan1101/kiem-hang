@@ -11026,11 +11026,20 @@ let NCL=[];
 function ncList(){const v=($('#nmq').value||'').toLowerCase().trim(),mem=groupMembers();
   const l=NCL.filter(x=>!v||(CL(x.g)+' '+(mem.get(x.g)||[]).join(' ')).toLowerCase().includes(v));
   $('#nmlist').innerHTML=l.map(x=>`<button data-ncto="${esc(x.g)}" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;min-height:44px"><b>${esc(CL(x.g))}</b>${x.s&&!v?' <span class="tg auto">trùng tên</span>':''}<br><span class="mute" style="font-size:11.5px">${esc([...new Set((mem.get(x.g)||[]).map(ordCode).filter(Boolean))].join(' · '))}</span></button>`).join('')||'<p class="mute">Không có khách nào khớp.</p>'}
-function recvWB(){const wb=XLSX.utils.book_new(),rc=rCusts(),cs=zConts();
-  XLSX.utils.book_append_sheet(wb,sheet([['Cont: '+[...cs].map(clx).join(', '),'Lúc '+fmt(Date.now())],[],['Khu','Khách','Tên gọi','Phải nhận','Đã nhận','Còn thiếu','Tổng kg','Kg đã nhận','Kiện chưa có kg'],...rc.map(x=>{const z=zinfo(x.c);return[z.n,CL(x.c),z.nm,x.tot,x.got,x.tot-x.got,r2(x.kg),r2(x.kgg),x.nokg||'']})],[6,40,18,10,9,10,10,11,10]),'Tổng hợp nhận');
-  XLSX.utils.book_append_sheet(wb,sheet([['Khu','Khách','Mã thùng','Mã đơn','Phòng','Kiện số','Tên hàng','Cont'],...rc.flatMap(x=>x.miss.map(b=>[zinfo(x.c).n,CL(x.c),b.code||'(không mã)',b.ref,b.room,b.pkg,b.name,clx(b.cont)]))],[6,40,22,26,30,7,28,13]),'Kiện chưa nhận');
-  XLSX.utils.book_append_sheet(wb,sheet([['Mã quét','Giờ','Gợi ý khách','Trạng thái'],...(S.kv.runk||[]).filter(u=>![...S.boxes.values()].some(b=>b.scan2===u.raw)).map(u=>[u.raw,fmt(u.t),u.hint||'',u.w?'Chờ chọn đơn':'Mã lạ'])],[30,17,40,14]),'Mã lạ');
-  XLSX.utils.book_append_sheet(wb,sheet([['Khu','Khách','Mã thùng','Mã đơn','Kiện số','Tên hàng','Trạng thái','Giờ nhận','Cont','Số lần quét trùng','Cách gán đơn','Cách nhận','Kg'],...[...S.boxes.values()].filter(b=>cs.has(b.cont)).sort((a,b)=>zinfo(a.cust).n-zinfo(b.cust).n).map(b=>[zinfo(b.cust).n,CL(b.cust),b.code||b.scan2||'(không mã)',b.ref,b.pkg,b.name,ST[b.st],fmt(b.rt),clx(b.cont),dupN(b)||'',b.virt&&b.scan2?(b.auto?'Tự gán':'Chọn tay'):'',HOW[b.rhow]||b.rhow||'',b.gw||''])],[6,40,22,26,7,28,10,17,13,10,12,14,8]),'Chi tiết');return wb}
+function recvWB(){const wb=XLSX.utils.book_new(),rc=rCusts(),cs=zConts(),mc=cs.size>1,all=[...S.boxes.values()].filter(b=>cs.has(b.cont));
+  const nref={};all.forEach(b=>{nref[b.ref]=(nref[b.ref]||0)+1});const kso=b=>`${b.pkg}/${nref[b.ref]||'?'}`,cc=b=>mc?[clx(b.cont)]:[],ch=mc?['Cont']:[];
+  const T=rc.reduce((a,x)=>(a.tot+=x.tot,a.got+=x.got,a.kg+=x.kg,a.kgg+=x.kgg,a),{tot:0,got:0,kg:0,kgg:0});
+  XLSX.utils.book_append_sheet(wb,sheet([['Cont '+[...cs].map(clx).join(', ')+' · xuất lúc '+fmt(Date.now())],[`Đã nhận ${T.got}/${T.tot} kiện · còn thiếu ${T.tot-T.got} · ${r2(T.kgg)}/${r2(T.kg)} kg`],[],['STT','Khách','Phải nhận','Đã nhận','Còn thiếu','Tổng kg','Kg đã nhận'],...rc.map((x,i)=>[i+1,CL(x.c),x.tot,x.got,x.tot-x.got||'',r2(x.kg),r2(x.kgg)]),['','TỔNG',T.tot,T.got,T.tot-T.got||'',r2(T.kg),r2(T.kgg)]],[5,44,10,9,10,10,11]),'Tổng hợp');
+  const miss=[];rc.forEach(x=>{const ms=all.filter(b=>b.cust===x.c&&b.st==='chua');const v={};
+    ms.forEach(b=>{if(b.virt){(v[b.ref]=v[b.ref]||[]).push(b)}else miss.push([CL(x.c),b.ref,kso(b),b.name,r2(Number(b.gw)||0)||'',...cc(b)])});
+    Object.entries(v).forEach(([r,l])=>miss.push([CL(x.c),r,`thiếu ${l.length}/${nref[r]} (không QR)`,l[0].name,r2(l.reduce((t,b)=>t+(Number(b.gw)||0),0))||'',...cc(l[0])]))});
+  const unk=(S.kv.runk||[]).filter(u=>![...S.boxes.values()].some(b=>b.scan2===u.raw));
+  if(miss.length||unk.length){const a=[['Khách','Mã đơn','Kiện số','Tên hàng','Kg',...ch],...miss];
+    if(unk.length)a.push([],['Mã lạ / chờ chọn đơn'],['Gợi ý khách','Mã quét','Trạng thái','Giờ quét'],...unk.map(u=>[u.hint||'',u.raw,u.w?'Chờ chọn đơn':'Mã lạ',fmt(u.t)]));
+    XLSX.utils.book_append_sheet(wb,sheet(a,[40,28,22,30,8,13]),'Kiện thiếu')}
+  const how=b=>{if(b.st==='chua')return'';let h=b.virt&&b.scan2?(b.auto?'Tự gán':'Chọn tay'):({quet:'Quét QR',anh:'Quét QR',may:'Quét QR',go:'Gõ số',tay:'Gõ số',nt:'Nhận tay (không QR)',tu:'Tự gán',sau:'Chọn đơn sau'})[b.rhow]||HOW[b.rhow]||b.rhow||'';const d=dupN(b);return h+(d?` (quét trùng ${d} lần)`:'')};
+  const det=all.slice().sort((a,b)=>CL(a.cust).localeCompare(CL(b.cust),'vi')||String(a.ref).localeCompare(String(b.ref))||(parseInt(a.pkg)||0)-(parseInt(b.pkg)||0));
+  XLSX.utils.book_append_sheet(wb,sheet([['Khách','Mã đơn','Kiện số','Tên hàng','Kg','Trạng thái','Giờ nhận','Cách nhận',...ch],...det.map(b=>[CL(b.cust),b.ref,kso(b),b.name,b.gw||'',ST[b.st],b.st==='chua'?'':fmt(b.rt),how(b),...cc(b)])],[40,28,9,30,8,10,17,24,13]),'Chi tiết');return wb}
 
 /* ================= Kiểm khu ================= */
 function latestCont(){const c=Object.entries(S.kv.conts||{}).sort((a,b)=>b[1].at-a[1].at)[0];return c?[c[0]]:[]}
