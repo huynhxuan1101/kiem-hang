@@ -10468,7 +10468,10 @@ async function importFiles(files){
   render()}
 
 /* ================= derived ================= */
-const contStat=bx=>{const m=new Map(),cs=S.kv.conts||{};for(const b of bx){let x=m.get(b.cont);if(!x)m.set(b.cont,x={c:b.cont,n:0,out:0});x.n++;if(b.st==='xuat')x.out++}return[...m.values()].sort((a,b)=>((cs[a.c]||{}).at||0)-((cs[b.c]||{}).at||0))};
+/* ngày cont về = lần quét nhận ĐẦU TIÊN của cont (mọi khách); cont về gần nhất lên đầu, chưa nhận kiện nào xếp cuối (Huynh 20/12) */
+let cfC=null,cfT=0;
+const contFirst=()=>{if(cfC&&Date.now()-cfT<1500)return cfC;const m=new Map(),cs=S.kv.conts||{};for(const b of S.boxes.values()){if(b.st==='chua')continue;const t=b.rt||(cs[b.cont]||{}).at||1,o=m.get(b.cont);if(!o||t<o)m.set(b.cont,t)}cfC=m;cfT=Date.now();return m};
+const contStat=bx=>{const m=new Map(),cs=S.kv.conts||{},f=contFirst();for(const b of bx){let x=m.get(b.cont);if(!x)m.set(b.cont,x={c:b.cont,n:0,out:0});x.n++;if(b.st==='xuat')x.out++}return[...m.values()].sort((a,b)=>((f.get(b.c)||0)-(f.get(a.c)||0))||(((cs[b.c]||{}).at||0)-((cs[a.c]||{}).at||0)))};
 function histDlg(b){if(!b)return;const n=[...S.boxes.values()].filter(x=>x.ref===b.ref).length,keys=[b.code,b.scan2].filter(Boolean).map(tN),rf=tN(b.ref);
   const sl=b.slip&&S.slips.get(b.slip),errs=[];for(const s of S.slips.values())for(const e of s.errs||[]){const r=tN(e.raw);if(keys.some(k=>k.length>=6&&r.includes(k))||(rf.length>=10&&r.includes(rf)))errs.push({s,e})}
   errs.sort((a,b)=>a.e.t-b.e.t);const L=(k,v)=>`<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)"><span class="mute" style="min-width:86px">${k}</span><span style="flex:1">${v}</span></div>`;
