@@ -90,6 +90,7 @@ nav.tabs button[aria-current=true]{color:var(--acc);font-weight:700;box-shadow:i
 .box.here .s{color:var(--ok)}
 .box.gone{background:light-dark(#f1faf3,#13261a);border-left-color:var(--ok)}.box.gone .s{color:var(--ok)}
 .box.virt{border-left-style:dashed}
+.exd{margin-top:8px;border:2px solid #f07800;padding:8px 10px}.exd summary{cursor:pointer;font-size:14px}.exs{margin:10px 0 2px;font-size:13px}.exl{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin:4px 0 0 8px}.exn{font-size:12px;margin:0 0 0 8px}.exi{display:flex;justify-content:space-between;gap:8px;width:calc(100% - 8px);margin:3px 0 0 8px;padding:6px 8px;font-size:13px;text-align:left;background:light-dark(#fff1e0,#2e1d0a);border:1px solid #f0a050}.nokg{display:block;margin:2px 0 0 auto;padding:2px 4px;min-height:0;font-size:12px;background:none;border:none;color:#b45309;text-decoration:underline}
 .box.extra{background:light-dark(#fff1e0,#2e1d0a);border-left-color:#f07800}.box.extra .s,.box.extra .n{color:#e06a00}
 .fb.extra{background:#f07800;color:#fff;border-color:#f07800}
 .box.last{outline:3px solid var(--ok)}
@@ -10580,8 +10581,19 @@ function addExDlg(){exConf='';const refs=[...new Set(boxesOf(cur).map(b=>b.ref))
     if(sl){const r=sl.dataset.exslot,c=(boxesOf(cur).find(b=>b.ref===r)||{}).cont,fr=ncGrp(c).filter(b=>b.st!=='xuat'&&!b.scan2),b=fr.find(x=>x.ref===r)||fr[0],nt=$('#exn').value.trim();if(!b)return;closeDlg();
       doShip(b,slip,'tay','Nhập tay'+(nt?': '+nt:''));const g=ncGrp(c),dn=g.filter(x=>x.st==='xuat').length,cn=cl(c);
       feedback('ok',`ĐÃ ĐẾM: kiện không mã cont ${cn} ${dn}/${g.length}`,'Nhập tay, đã tính vào file, không ghi dư.',{h:'ĐÃ ĐẾM',m:`Cont ${cn} · ${dn}/${g.length}`,line:`✓ Nhập tay · cont ${cn} (không mã) ${dn}/${g.length}`});beep(true)}}}
-function exCard(slip,bx){const l=exNumbered(cur);if(!l.length)return'';const n=l.reduce((a,x)=>a+(x.qty||1),0);
-  return`<div class="card" style="border:2px solid #f07800;margin-top:10px"><div class="row"><b class="grow" style="color:#e06a00">Dư so với file: ${n} kiện</b></div><p class="mute" style="margin:4px 0">File có ${bx.length} kiện. Kiện dư đánh số riêng trong từng phiếu: dư 1, dư 2…</p>${l.map(x=>{const mine=slip&&x.slip===slip.id;return`<button class="box card extra" ${mine?`data-exdel="${esc(x.slip+'|'+x.t)}"`:''}><span class="n">${esc(x.from===x.to?x.from:x.from+'–'+x.to)}</span><span><span class="c" style="display:block">${esc(exTxt(x))}${(r=>r?' · đơn '+esc(r):'')(exRefOf(x,cur))}</span><span class="z">Dư so với file · ${x.kg?`${esc(x.kg)} kg · `:'chưa có kg · '}${esc(HOW[x.how]||x.how)}${x.note?' · '+esc(x.note):''}</span></span><span class="s">${mine?'✓ Phiếu này':'✓ '+esc(x.slip)}</span></button>`}).join('')}</div>`}
+/* kiện dư nằm trong cont đã xuất nó (21/12): phiếu theo cont → cont phiếu; không thì cont của đơn ghi kèm; không rõ → '' */
+function exContOf(x,c){const s=S.slips.get(x.slip);if(s&&s.cont)return s.cont;const r=exRefOf(x,c);if(r){const b=boxesOf(c).find(b=>b.ref===r);if(b)return b.cont}return''}
+const exOpen=new Set();
+const exRng=l=>l.map(x=>x.from===x.to?String(x.from):x.from+'–'+x.to).join(', ');
+const exKgTxt=l=>{const kg=l.reduce((t,x)=>t+(Number(x.kg)||0),0),no=l.filter(x=>!x.kg).reduce((a,x)=>a+(x.qty||1),0);return[kg?kgF(kg)+' kg':'',no?`<span style="color:#b45309">${no} chưa có kg</span>`:''].filter(Boolean).join(' · ')};
+function exBlock(l,key,label,slip){if(!l.length)return'';const n=l.reduce((a,x)=>a+(x.qty||1),0),bs=new Map();
+  l.forEach(x=>{let m=bs.get(x.slip);if(!m)bs.set(x.slip,m=new Map());const r=exRefOf(x,cur)||'';(m.get(r)||m.set(r,[]).get(r)).push(x)});
+  const body=[...bs].map(([sid,m])=>{const mine=slip&&sid===slip.id,all=[...m.values()].flat(),sn=all.reduce((a,x)=>a+(x.qty||1),0);
+    return`<div class="exs"><b>${mine?'Phiếu này':esc(sid)}</b> · ${sn} kiện${(k=>k?' · '+k:'')(exKgTxt(all))}</div>`+[...m].sort((a,b)=>(a[0]===''?1:0)-(b[0]===''?1:0)||(a[0]<b[0]?-1:1)).map(([r,g])=>{const gn=g.reduce((a,x)=>a+(x.qty||1),0),nt=[...new Set(g.map(x=>x.raw?'mã …'+short(x.raw):x.note).filter(Boolean))];
+      const head=`<div class="exl"><span>${r?'Đơn …'+esc(r.slice(-16)):'Không rõ đơn'}: <b>${gn} kiện</b> <span class="mute">(dư ${esc(exRng(g))})</span></span><span>${exKgTxt(g)}</span></div>`;
+      if(mine)return head+g.map(x=>`<button class="exi" data-exdel="${esc(x.slip+'|'+x.t)}"><span>dư ${esc(x.from===x.to?x.from:x.from+'–'+x.to)}${x.raw?' · '+esc(short(x.raw)):''}${x.note?' · '+esc(x.note):''}</span><span>${x.kg?esc(x.kg)+' kg':'nhập kg / xoá'}</span></button>`).join('');
+      return head+(nt.length?`<div class="mute exn">${nt.slice(0,6).map(t=>esc(t)).join(' · ')}${nt.length>6?` · +${nt.length-6}`:''}</div>`:'')}).join('')}).join('');
+  return`<details class="card exd" data-exk="${esc(key)}"${exOpen.has(key)?' open':''}><summary><b style="color:#e06a00">${esc(label)}: ${n} kiện</b>${(k=>k?' · '+k:'')(exKgTxt(l))}</summary>${body}</details>`}
 function openSlipOf(cust){return[...S.slips.values()].find(s=>s.cust===cust&&!s.end)}
 function newSlipId(){const d=new Date(),k=`${String(d.getFullYear()).slice(2)}${pad(d.getMonth()+1)}${pad(d.getDate())}`;const n=[...S.slips.values()].filter(s=>s.id.includes(k)).length+1;return`PX-${k}-${pad(n)}`}
 const short=c=>c?c.slice(-6):'';
@@ -10679,21 +10691,21 @@ function custDyn(){
   const slip=openSlipOf(cur),bx=boxesOf(cur),rv=revFor(cur);
   const out=bx.filter(b=>b.st==='xuat').length,here=slip?bx.filter(b=>b.slip===slip.id).length:0,left=bx.length-out;
   const groups={};bx.forEach(b=>{if(inScope(slip,b))(groups[b.ref]=groups[b.ref]||[]).push(b)});const oth=bx.filter(b=>!inScope(slip,b));
-  const show=b=>filter==='all'||(filter==='left'&&b.st!=='xuat')||(filter==='here'&&slip&&b.slip===slip.id);
+  const show=b=>filter==='all'||(filter==='left'&&b.st!=='xuat')||(filter==='here'&&slip&&b.slip===slip.id)||(filter==='nokg'&&!(Number(b.gw)>0));
+  const exAll=exNumbered(cur),exShow=x=>filter==='all'||(filter==='here'&&slip&&x.slip===slip.id)||(filter==='nokg'&&!x.kg),exBy=new Map(),exCnt=new Map();exAll.forEach(x=>{const c=exContOf(x,cur);exCnt.set(c,(exCnt.get(c)||0)+(x.qty||1));if(exShow(x))(exBy.get(c)||exBy.set(c,[]).get(c)).push(x)});const nokgN=bx.filter(b=>!(Number(b.gw)>0)).length;
   return `${slip?''
   :`<div class="stat"><div><b>${bx.length}</b><span>Tổng thùng</span></div><div><b>${out}</b><span>Đã xuất</span></div><div><b>${left}</b><span>Còn lại</span></div></div>
     ${left?`<button class="pri" style="width:100%;min-height:54px;font-size:18px" data-act="start">Bắt đầu phiếu xuất mới${new Set(bx.map(b=>b.cont)).size>1?' (tất cả cont)':''}</button><p class="mute" style="text-align:center;margin:4px 0 0">Bấm để mở phiếu và quét</p>`:`<p class="card" style="color:var(--ok);font-weight:700">Khách này đã xuất đủ tất cả thùng.</p><button style="width:100%" data-act="start">Còn kiện dư? Mở phiếu xuất kiện dư</button>`}`}
-  ${exCard(slip,bx)}
   ${rv.length?`<p style="margin:12px 0 0"><b>Có thể cùng khách</b> <span class="mute">(chưa gộp)</span></p>${rv.map(r=>revCard(r)).join('')}`:''}
   ${slip&&slip.errs.length?`<details class="card"><summary><b style="color:var(--bad)">${slip.errs.length} lần quét lỗi trong phiếu này</b></summary>${slip.errs.slice().reverse().map(e=>`<div class="err">${esc(fmt(e.t).slice(11))} · <code>${esc(e.raw)}</code><br>${esc(e.msg)}</div>`).join('')}</details>`:''}
-  <div class="chips">${[['all','Tất cả'],['left','Còn thiếu'],...(slip?[['here','Trong phiếu này']]:[])].map(([k,l])=>`<button data-filter="${k}" aria-pressed="${filter===k}">${l}</button>`).join('')}</div>
-  ${(()=>{const cst=contStat(bx),ci=new Map(cst.map((x,i)=>[x.c,i]));let lastC=null;return Object.entries(groups).sort((a,b)=>(ci.get(a[1][0].cont)-ci.get(b[1][0].cont))||(a[0]<b[0]?-1:a[0]>b[0]?1:0)).map(([ref,list])=>{const o=S.orders.get(ref)||{},vis=list.filter(show);if(!vis.length)return'';const d=list.filter(b=>b.st==='xuat').length;
-    const c0=list[0].cont,x=cst[ci.get(c0)],cb=c0!==lastC?bx.filter(b=>b.cont===c0):[],kt=kgSum(cb),ko=kgSum(cb.filter(b=>b.st==='xuat')),kl=kt.kg-ko.kg,hd=c0!==lastC?`<div class="conth"><span>Cont ${esc(cl(c0))}</span><span>${filter==='left'?`còn ${x.n-x.out} kiện${kt.kg?` · ${kgF(kl)} kg`:''}`:`đã xuất ${x.out}/${x.n}${kt.kg?` · ${kgF(ko.kg)}/${kgF(kt.kg)} kg`:''}`}</span></div>${kt.no?`<div class="mute" style="font-size:12px;text-align:right">${kt.no} kiện chưa có kg</div>`:''}${!slip&&cst.length>1&&x.out<x.n?`<button style="width:100%;margin-top:6px;border:2px solid var(--acc);font-weight:700" data-act="scont" data-c="${esc(c0)}">Xuất cont ${esc(cl(c0))} (còn ${x.n-x.out} kiện${kt.kg?` · ${kgF(kl)} kg`:''})</button>`:''}`:'';lastC=c0;
-    return hd+`<div class="ord"><span><b>${esc(ref)}</b>${catTxt(ref,o)?' · '+esc(catTxt(ref,o)):''}</span><span>${d}/${list.length}</span></div>`+vis.map(b=>{
+  <div class="chips">${[['all','Tất cả'],['left','Còn thiếu'],...(slip?[['here','Trong phiếu này']]:[]),...(nokgN||filter==='nokg'?[['nokg',`Chưa có kg (${nokgN})`]]:[])].map(([k,l])=>`<button data-filter="${k}" aria-pressed="${filter===k}">${l}</button>`).join('')}</div>
+  ${(()=>{const cst=contStat(bx),ci=new Map(cst.map((x,i)=>[x.c,i]));let lastC=null;const exDone=new Set(),exAt=c=>{exDone.add(c);return exBlock(exBy.get(c)||[],'c:'+c,'Dư so với file',slip)};return Object.entries(groups).sort((a,b)=>(ci.get(a[1][0].cont)-ci.get(b[1][0].cont))||(a[0]<b[0]?-1:a[0]>b[0]?1:0)).map(([ref,list])=>{const o=S.orders.get(ref)||{},vis=list.filter(show);if(!vis.length)return'';const d=list.filter(b=>b.st==='xuat').length;
+    const c0=list[0].cont,x=cst[ci.get(c0)],cb=c0!==lastC?bx.filter(b=>b.cont===c0):[],kt=kgSum(cb),ko=kgSum(cb.filter(b=>b.st==='xuat')),kl=kt.kg-ko.kg,hd=c0!==lastC?`<div class="conth"><span>Cont ${esc(cl(c0))}</span><span>${filter==='left'?`còn ${x.n-x.out} kiện${kt.kg?` · ${kgF(kl)} kg`:''}`:`đã xuất ${x.out}/${x.n}${exCnt.get(c0)?` +${exCnt.get(c0)} dư`:''}${kt.kg?` · ${kgF(ko.kg)}/${kgF(kt.kg)} kg`:''}`}</span></div>${kt.no?`<button class="nokg" data-filter="nokg">${kt.no} kiện chưa có kg ›</button>`:''}${!slip&&cst.length>1&&x.out<x.n?`<button style="width:100%;margin-top:6px;border:2px solid var(--acc);font-weight:700" data-act="scont" data-c="${esc(c0)}">Xuất cont ${esc(cl(c0))} (còn ${x.n-x.out} kiện${kt.kg?` · ${kgF(kl)} kg`:''})</button>`:''}`:'';const pre=c0!==lastC&&lastC!==null?exAt(lastC):'';lastC=c0;
+    return pre+hd+`<div class="ord"><span><b>${esc(ref)}</b>${catTxt(ref,o)?' · '+esc(catTxt(ref,o)):''}</span><span>${d}/${list.length}</span></div>`+vis.map(b=>{
       const inHere=slip&&b.slip===slip.id,cls=['box','card',inHere?'here':b.st==='xuat'?'gone':'',b.virt?'virt':'',b.id===lastId?'last':''].join(' ');
       const code=b.virt&&b.vk==='ol'&&b.scan2?`Kiện không mã · cont ${esc(cl(b.cont))} · mã <b>${esc(short(b.scan2))}</b>`:refHTML(b);
       const s=inHere?'✓ Phiếu này':b.st==='xuat'?'✓ '+esc(b.slip||'Đã xuất'):ST[b.st];
-      return`<button class="${cls}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span class="c" style="display:block">${code}</span><span class="z">${esc(sizeTxt(b))}${tagsHTML(b)}</span></span><span class="s">${s}</span></button>`}).join('')}).join('')})()}
+      return`<button class="${cls}" data-box="${esc(b.id)}"><span class="n">${esc(b.pkg)}</span><span><span class="c" style="display:block">${code}</span><span class="z">${esc(sizeTxt(b))}${tagsHTML(b)}</span></span><span class="s">${s}</span></button>`}).join('')}).join('')+(lastC!==null?exAt(lastC):'')+[...exBy.keys()].filter(c=>c&&!exDone.has(c)&&(!slip||!slip.cont||c===slip.cont)).map(c=>exBlock(exBy.get(c),'c:'+c,'Dư so với file · cont '+cl(c),slip)).join('')+exBlock(exBy.get('')||[],'c:','Dư chưa rõ cont',slip)})()}
   ${oth.length?`<p class="mute" style="margin:14px 0 0;font-size:13px">Cont khác (không thuộc phiếu này): ${contStat(oth).map(x=>`${esc(cl(x.c))} còn ${x.n-x.out}/${x.n}`).join(' · ')}</p>`:''}`}
 
 let fbSt=null,fbAct='';let fbHTML='Sẵn sàng. Bật camera, chụp ảnh mã hoặc gõ mã.',fbCls='';
@@ -11236,7 +11248,7 @@ function closeDlg(){if(dlg.open)dlg.close()}
 
 /* ---------- global events ---------- */
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.gsel!=null){t.checked?gsel.add(t.dataset.gsel):gsel.delete(t.dataset.gsel);return}if(t.name==='zcol'){$('#zc').value=t.value;return}if(t.matches('[data-import]')){const fs=[...t.files];t.value='';if(fs.length)importFiles(fs)}});
-document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[data-ncdet]'))kvSet('ncOpen',e.target.open);if(e.target.matches&&e.target.matches('[data-gdet]'))kvSet('gOpen',e.target.open)},true);
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[data-ncdet]'))kvSet('ncOpen',e.target.open);if(e.target.matches&&e.target.matches('[data-gdet]'))kvSet('gOpen',e.target.open);if(e.target.matches&&e.target.matches('[data-exk]')){const k=e.target.dataset.exk;e.target.open?exOpen.add(k):exOpen.delete(k)}},true);
 document.addEventListener('click',async e=>{const t=e.target.closest('button,[data-close],[data-unrecv],[data-vrecv]');if(!t)return;const d=t.dataset;
   if('close' in d)return closeDlg();
   if(d.cust){cur=d.cust;filter='all';fbHTML='Sẵn sàng quét';fbCls='';render();scrollTo(0,0);return}
