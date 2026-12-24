@@ -10596,7 +10596,19 @@ function exBlock(l,key,label,slip){if(!l.length)return'';const n=l.reduce((a,x)=
       return head+(nt.length?`<div class="mute exn">${nt.slice(0,6).map(t=>esc(t)).join(' · ')}${nt.length>6?` · +${nt.length-6}`:''}</div>`:'')}).join('')}).join('');
   return`<details class="card exd" data-exk="${esc(key)}"${exOpen.has(key)?' open':''}><summary><b style="color:#e06a00">${esc(label)}: ${n} kiện</b>${(k=>k?' · '+k:'')(exKgTxt(l))}</summary>${body}</details>`}
 function openSlipOf(cust){return[...S.slips.values()].find(s=>s.cust===cust&&!s.end)}
-function newSlipId(){const d=new Date(),k=`${String(d.getFullYear()).slice(2)}${pad(d.getMonth()+1)}${pad(d.getDate())}`;const n=[...S.slips.values()].filter(s=>s.id.includes(k)).length+1;return`PX-${k}-${pad(n)}`}
+/* số phiếu = số lớn nhất từng dùng trong ngày + 1 (tính cả phiếu đã hủy, phiếu còn ghi trên kiện): không bao giờ đè phiếu cũ */
+function newSlipId(){const d=new Date(),k=`PX-${String(d.getFullYear()).slice(2)}${pad(d.getMonth()+1)}${pad(d.getDate())}-`;let n=0;
+  const see=id=>{if(id&&String(id).startsWith(k))n=Math.max(n,parseInt(String(id).slice(k.length),10)||0)};
+  see(S.kv.lastSlip);for(const id of S.slips.keys())see(id);for(const b of S.boxes.values())see(b.slip);
+  const id=k+pad(n+1);kvSet('lastSlip',id);return id}
+/* phiếu bị mất bản ghi nhưng kiện vẫn ghi đã xuất theo phiếu đó → dựng lại từ các kiện */
+async function rebuildSlips(){const m=new Map();
+  for(const b of S.boxes.values())if(b.st==='xuat'&&b.slip&&!S.slips.has(b.slip)){if(!m.has(b.slip))m.set(b.slip,[]);m.get(b.slip).push(b)}
+  const out=[];for(const[id,l]of m){l.sort((a,b)=>(a.t||0)-(b.t||0));const c={};l.forEach(b=>c[b.cust]=(c[b.cust]||0)+1);
+    const s={id,cust:Object.keys(c).sort((a,b)=>c[b]-c[a])[0],start:l[0].t||0,end:l[l.length-1].t||l[0].t||Date.now(),note:'Dựng lại từ các kiện đã quét',items:l.map(b=>({id:b.id,t:b.t,how:b.how||'quet'})),errs:[]};
+    S.slips.set(id,s);await saveSlip(s);out.push(s)}
+  return out}
+function rebuiltDlg(l){if(!l.length)return;showDlg(`<h3>Đã dựng lại phiếu bị mất</h3>${l.map(s=>`<p><b>${esc(s.id)}</b><br>${esc(CL(s.cust))}<br>${s.items.length} kiện · ${esc(fmt(s.start))} đến ${esc(fmt(s.end))}</p>`).join('')}<p class="mute">Các kiện này vẫn là đã xuất như trước. Ghi chú, kiện dư và lỗi quét của phiếu cũ không lấy lại được. Xem và tải Excel ở tab Phiếu xuất.</p><div class="acts"><button class="pri" data-close>Xong</button></div>`)}
 const short=c=>c?c.slice(-6):'';
 const lblOf=f=>{const n=String(f||'').replace(/\.xlsx?$/i,'');const m=n.match(/SP\d{2}\.\d{2,4}[A-Z]?/i)||n.match(/(?:^|[^0-9A-Z])(\d{2,4}[A-Z])(?![0-9A-Z])/i);return m?(m[1]||m[0]).toUpperCase():''};
 const clx=c=>{const l=cl(c);return l!==c?`${l} (${c})`:c};
@@ -11203,7 +11215,7 @@ async function restore(file){let d;try{d=JSON.parse(await file.text())}catch(e){
   if(!d||d.app!=='kiemhang'||!Array.isArray(d.boxes)){showDlg('<h3>File không hợp lệ</h3><p>Đây không phải file sao lưu của ứng dụng kiểm hàng.</p><div class="acts"><button data-close>Đóng</button></div>');return}
   showDlg(`<h3>Khôi phục bản sao lưu?</h3><p>Bản lúc ${esc(fmt(d.at))}: ${d.boxes.length} thùng, ${d.slips.length} phiếu. <b>Toàn bộ dữ liệu hiện tại trên máy này sẽ bị thay thế.</b></p><div class="acts"><button data-close>Không</button><button class="danger" id="doRestore">Khôi phục</button></div>`);
   $('#doRestore').onclick=async()=>{await clearAll();S.boxes=new Map(d.boxes.map(b=>[b.id,b]));S.orders=new Map((d.orders||[]).map(o=>[o.ref,o]));S.slips=new Map(d.slips.map(s=>[s.id,s]));S.kv={};
-    await put('boxes',d.boxes);await put('orders',d.orders||[]);await put('slips',d.slips);kvSet('conts',d.conts||{});kvSet('zunk',d.zunk||{});kvSet('zmap',d.zmap||{});kvSet('runk',d.runk||[]);kvSet('zconts',d.zconts||[]);kvSet('dirty',0);kvSet('lastBackup',d.at);if(d.cpair)kvSet('cpair',d.cpair);if(d.mop)kvSet('mop',d.mop);await regroup();closeDlg();cur=null;render();toast('Đã khôi phục')}}
+    await put('boxes',d.boxes);await put('orders',d.orders||[]);await put('slips',d.slips);kvSet('conts',d.conts||{});kvSet('zunk',d.zunk||{});kvSet('zmap',d.zmap||{});kvSet('runk',d.runk||[]);kvSet('zconts',d.zconts||[]);kvSet('dirty',0);kvSet('lastBackup',d.at);if(d.cpair)kvSet('cpair',d.cpair);if(d.mop)kvSet('mop',d.mop);await regroup();const rb=await rebuildSlips();closeDlg();cur=null;render();toast('Đã khôi phục');rebuiltDlg(rb)}}
 function renderData(){const conts=S.kv.conts||{};const all=[...S.boxes.values()],cs=zConts();
   V.innerHTML=`<h2>Dữ liệu</h2>
   <div id="wcard">${waitCard()}</div>
@@ -11388,9 +11400,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&camOn)stop
     b.forEach(x=>S.boxes.set(x.id,x));o.forEach(x=>S.orders.set(x.ref,x));s.forEach(x=>S.slips.set(x.id,x));S.kv=kv;
     try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   }catch(e){storageOK=false}
-  try{await regroup()}catch(e){console.error(e)}
+  let rb=[];try{await regroup();rb=await rebuildSlips()}catch(e){console.error(e)}
   if(gcid()&&!inClaude)gisLoad().catch(()=>{});
-  render()})();
+  render();rebuiltDlg(rb)})();
 window.__KH={parseWB,S,G:()=>({GN,REV,GK}),regroup,masterWB,recvWB,slipWB};
 }
 </script>
