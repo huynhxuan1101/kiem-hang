@@ -152,7 +152,17 @@ nav.tabs .dot{position:absolute;top:6px;right:10%;margin:0}
 #big .fbacts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:18px}#big .fbacts button{min-height:52px;font-size:17px;color:#111}#big .fbacts button.pri,#big .fbacts button.danger{color:#fff}
 @media (prefers-reduced-motion:reduce){#big{transition:none}}
 .more label.btn,.more>button{width:100%;margin:6px 0;min-height:52px;font-size:17px}
-.more .sug{position:static;max-height:40vh;box-shadow:none;margin-top:4px}
+.more .sug,.fixs .sug{position:static;max-height:40vh;box-shadow:none;margin-top:4px}
+.tyr{display:flex;gap:6px}.tyr input{flex:1}.tyr button{flex:none;min-width:58px;padding:0 10px;font-size:15px;font-weight:700}
+.sug .gh{padding:7px 10px;font-size:13px;font-weight:700;background:var(--bg);border-bottom:1px solid var(--line)}.sug button.dn{opacity:.6}
+.sug .cd{font-family:ui-monospace,Menlo,monospace;font-size:18px}.sug .cd b{font-size:20px}
+.cmpc{border:2px solid var(--line);border-radius:12px;padding:4px 12px;margin:8px 0}.cmpc>div{padding:7px 0;border-bottom:1px solid var(--line)}.cmpc>div:last-child{border-bottom:0}
+.cmpc .k{display:block;font-size:13px;color:var(--mute)}.cmpc .v{display:block;font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:25px;line-height:1.2;overflow-wrap:anywhere}.cmpc .v i{font-style:normal;font-weight:400;font-size:15px;color:var(--mute);display:block}
+.cmpc .o{font-size:14px}
+dialog .big2{display:grid;gap:8px;margin-top:12px}dialog .big2 button{width:100%;min-height:54px;font-size:17px;font-weight:700}
+.hrow{border-top:1px solid var(--line);padding:10px 0}.hrow .row{margin-top:8px}.hrow .row{flex-wrap:nowrap}.hrow .row button{flex:1 1 auto;min-height:44px;padding:4px 6px;font-size:14.5px;white-space:nowrap}
+.hrow .cd{font-family:ui-monospace,Menlo,monospace;font-size:14px;overflow-wrap:anywhere}.hrow .cd b{font-size:19px}
+dialog h3:focus{outline:none}
 dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:88vh;background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 dialog .in{padding:16px;overflow:auto;max-height:88vh}
@@ -10371,7 +10381,7 @@ async function gPut(name,blob,when){const parts=gParts(when);let dir;
     return gFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name',{method:'POST',body:fd})};
   try{await up(dir)}catch(e){if(!/ 404/.test(e.message))throw e;kvSet('gdirs',{});dir=await gPath(parts);await up(dir)}/* thư mục bị xóa trên Drive → tạo lại */
   kvSet('gday',dir);return parts.join(' / ')+' / '+name}
-const slipFile=s=>`${s.id}_${fnSafe(s.cust)}.xlsx`;
+const slipFile=s=>`${s.id}_${fnSafe(s.cust)}${s.edit?'_sua':''}.xlsx`;
 async function gSlip(s){/* phiếu Excel → thư mục ngày của phiếu; chưa đăng nhập thì để hàng chờ */
   if(!gcid()||inClaude)return;const q=(S.kv.gq||[]).filter(x=>x!==s.id);
   if(gOK())try{await gPut(slipFile(s),xlsxBlob(slipWB(s)),s.end||s.start);kvSet('gq',q);toast('Phiếu đã lưu vào Drive');return}catch(e){}
@@ -10534,7 +10544,7 @@ function histDlg(b){if(!b)return;const n=[...S.boxes.values()].filter(x=>x.ref==
   ${L('Xuất',b.st==='xuat'?`<b>${esc(b.slip||'')}</b> · ${esc(fmt(b.t))} · ${esc(HOW[b.how]||b.how||'')}${sl&&sl.cust!==b.cust?`<br><b style="color:var(--bad)">Phiếu này của khách khác: ${esc(CL(sl.cust))}</b>`:''}${b.note?'<br>'+esc(b.note):''}`:'<b>Chưa xuất</b>')}
   ${b.dups&&b.dups.length?L('Quét trùng',b.dups.map(d=>esc(fmt(d.t)+(d.ctx?' · '+d.ctx:''))).join('<br>')):''}
   ${L('Quét lỗi',errs.length?errs.map(({s,e})=>`${esc(fmt(e.t))} · phiếu <b>${esc(s.id)}</b> (${esc(CL(s.cust))})<br><span class="mute">${esc(e.msg)}</span>`).join('<br>'):'<span class="mute">Không có</span>')}
-  <div class="acts"><button data-close>Đóng</button></div>`)}
+  <div class="acts">${isR(b)?`<button data-hfix="r|${esc(b.id)}">Nhận nhầm, đổi kiện</button>`:''}${isS(b)?`<button data-hfix="s|${esc(b.id)}">Xuất nhầm, đổi kiện</button>`:''}<button data-close>Đóng</button></div>`)}
 const kgF=x=>Math.round(x).toLocaleString('vi-VN');
 const kgSum=l=>{let kg=0,no=0;l.forEach(b=>{const g=Number(b&&b.gw)||0;kg+=g;if(!g)no++});return{kg,no}};
 /* kg phiếu: chỉ thùng đúng khách của phiếu + kiện dư (x.kg = tổng kg dòng dư, nhập tay) */
@@ -10578,7 +10588,7 @@ function addExDlg(){exConf='';const refs=[...new Set(boxesOf(cur).map(b=>b.ref))
   showDlg(`<h3>Thêm kiện dư so với file</h3><p class="mute" style="margin-top:-6px">Thực tế nhiều kiện hơn file. Không cần quét, chỉ ghi số kiện.</p><label>Số kiện dư<input type="number" id="exq" inputmode="numeric" min="1" value="1"></label><label>Tổng kg các kiện này (nếu biết)<input type="number" id="exk" inputmode="decimal" min="0" step="0.1" placeholder="VD: 25"></label><label>Thuộc đơn (nếu biết)<select id="exr"><option value="">Không rõ đơn</option>${refs.map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select></label><label>Ghi chú<input type="text" id="exn" placeholder="VD: kiện phụ kiện, tem không có mã"></label><div id="exs" hidden></div><p id="exw" class="err" hidden></p><div class="acts"><button data-close>Hủy</button><button class="pri" data-act="exsave">Ghi kiện dư</button></div>`);setTimeout(()=>{const q=$('#exq');if(q){q.focus();q.select()}},50);
   $('#exn').oninput=exSugHTML;$('#exr').onchange=exSugHTML;
   $('#exs').onclick=ev=>{const slip=openSlipOf(cur);if(!slip)return;const pk=ev.target.closest('[data-expick]'),sl=ev.target.closest('[data-exslot]');
-    if(pk){const b=S.boxes.get(pk.dataset.expick);closeDlg();if(b)pickBox(b,'tay');return}
+    if(pk){const b=S.boxes.get(pk.dataset.expick);const v=[$('#exq').value,$('#exk').value,$('#exr').value,$('#exn').value];if(b)confirmDlg(b,'tay',()=>{addExDlg();['#exq','#exk','#exr','#exn'].forEach((q,i)=>{$(q).value=v[i]});exSugHTML()});return}
     if(sl){const r=sl.dataset.exslot,c=(boxesOf(cur).find(b=>b.ref===r)||{}).cont,fr=ncGrp(c).filter(b=>b.st!=='xuat'&&!b.scan2),b=fr.find(x=>x.ref===r)||fr[0],nt=$('#exn').value.trim();if(!b)return;closeDlg();
       doShip(b,slip,'tay','Nhập tay'+(nt?': '+nt:''));const g=ncGrp(c),dn=g.filter(x=>x.st==='xuat').length,cn=cl(c);
       feedback('ok',`ĐÃ ĐẾM: kiện không mã cont ${cn} ${dn}/${g.length}`,'Nhập tay, đã tính vào file, không ghi dư.',{h:'ĐÃ ĐẾM',m:`Cont ${cn} · ${dn}/${g.length}`,line:`✓ Nhập tay · cont ${cn} (không mã) ${dn}/${g.length}`});beep(true)}}}
@@ -10653,7 +10663,7 @@ function scanHTML(){return`<div class="scan" id="scanBox">
     <div class="cam" id="cam"><video id="vid" playsinline muted></video><div class="aim"></div><div class="nocode" id="nocode" hidden><span>Chưa đọc được mã, tem rách thì gõ số cuối</span><button data-act="typecode">Gõ số</button></div></div>
     <div class="fb" id="fb">${fbHTML}</div>
     <div class="ctl"><button id="bCam"></button><button id="bTorch"></button><label class="btn" id="lPhoto">Chụp ảnh mã<input type="file" accept="image/*" capture="environment" id="photo"></label><label class="btn">Chọn ảnh có sẵn<input type="file" accept="image/*" multiple id="pick"></label></div>
-    <div class="typer"><input type="text" id="typ" placeholder="Gõ số cuối mã, hoặc dùng máy quét cầm tay" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><div class="sug" id="sug" hidden></div></div>
+    ${typerHTML('Gõ 6 số cuối dưới mã QR')}
   </div>`}
 /* Xuất hàng: màn hình quét gọn cho điện thoại (17/12) */
 let camBad=false;
@@ -10663,18 +10673,23 @@ function shipScanHTML(){return`<div class="scan" id="scanBox">
     <div class="sline" id="sline">${slineHTML()}</div>
     <div class="ctl3">${camBad?`<label class="btn pri" style="grid-column:span 2">Chụp ảnh mã<input type="file" accept="image/*" capture="environment" id="photo"></label>`:'<button id="bCam"></button><button id="bTorch"></button>'}<button data-act="more">Thêm…</button></div>
   </div>`}
+/* ô gõ tay: mặc định bàn phím số, nút ABC để gõ mã đơn REF NO */
+const typerHTML=ph=>`<div class="typer"><div class="tyr"><input type="text" id="typ" inputmode="numeric" placeholder="${esc(ph)}" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><button type="button" id="tabc" aria-label="Đổi bàn phím số hoặc chữ">ABC</button></div><div class="sug" id="sug" hidden></div></div>`;
+/* hộp thoại có thể mở trên ô gõ của trang: tìm trong hộp trước */
+const inp=q=>(dlg.open&&dlg.querySelector(q))||$(q);
+function wireAbc(){const b=inp('#tabc'),i=inp('#typ');if(b&&i)b.onclick=()=>{const t=i.inputMode==='text';i.inputMode=t?'numeric':'text';b.textContent=t?'ABC':'123';i.placeholder=t?'Gõ 6 số cuối dưới mã QR':'Mã đơn REF, thêm số kiện nếu biết';i.blur();i.focus()}}
 function slineHTML(){const slip=openSlipOf(cur);if(!slip)return'';const bx=slipBx(slip),out=bx.filter(b=>b.st==='xuat').length,here=bx.filter(b=>b.slip===slip.id).length,left=bx.length-out,en=exN(slip),k=slipKg(slip),prev=out-here;
   const notes=[];const kc=slip.cont?kgSum(bx):null,kh=slip.cont?kgSum(bx.filter(b=>b.slip===slip.id)):null;if(prev>0){const ko=kgSum(bx.filter(b=>b.st==='xuat'));notes.push(`phiếu trước đã xuất ${prev} thùng · tổng đã xuất ${out} thùng${ko.kg?` · ${kgF(ko.kg)} kg`:''}`)}if(kc?kc.no:k.no)notes.push(`<span style="color:#e06a00">${kc?kc.no+' kiện của cont':k.no+' kiện'} chưa có kg</span>`);
   return`${slip.cont?`<b>Cont ${esc(cl(slip.cont))}</b> · `:''}<span class="h">${here}</span> / ${bx.length} thùng${(()=>{const o=boxesOf(cur).filter(b=>b.slip===slip.id&&!inScope(slip,b)).length;return o?` <b style="color:#e06a00">+${o} khác cont</b>`:''})()}${en?` <b style="color:#e06a00">+${en} dư</b>`:''}${kc&&kc.kg?` · <b>${kgF(kh.kg)}/${kgF(kc.kg)} kg</b>`:k.kg?` · <b>${kgF(k.kg)} kg</b>`:''} · <b style="color:${left?'var(--bad)':'var(--ok)'}">${left?'còn '+left:'đủ'}</b>${notes.length?`<small>${notes.join(' · ')}</small>`:''}`}
 function moreDlg(){showDlg(`<div class="more"><h3>Thêm cách quét</h3>
-  <label class="btn pri">Chụp ảnh mã<input type="file" accept="image/*" capture="environment" id="photo2"></label>
+  ${typerHTML('Gõ 6 số cuối dưới mã QR')}
+  <label class="btn">Chụp ảnh mã<input type="file" accept="image/*" capture="environment" id="photo2"></label>
   <label class="btn">Chọn ảnh có sẵn<input type="file" accept="image/*" multiple id="pick2"></label>
-  <div class="typer"><input type="text" id="typ" placeholder="Gõ số cuối mã hoặc đuôi REF + số kiện" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><div class="sug" id="sug" hidden></div></div>
   <button data-act="addex">+ Thêm kiện dư (không quét)</button>
   <div class="acts"><button data-close>Đóng</button></div></div>`);
   $('#photo2').onchange=e=>{const fl=e.target.files[0];e.target.value='';closeDlg();if(fl)decodePhoto(fl)};
   $('#pick2').onchange=async e=>{const fs=[...e.target.files];e.target.value='';closeDlg();for(const fl of fs){await decodePhoto(fl);if(fs.length>1)await new Promise(r=>setTimeout(r,2300))}};
-  wireTyper()}
+  wireTyper();calmFocus()}
 let bigT=0,bigT2=0,redUntil=0,bigPend=null;
 function bigRes(kind,h,m,s,ms,acts){const o=$('#big');if(!o)return;clearTimeout(bigT);clearTimeout(bigT2);
   /* camera đang bật: chừa khung camera ở trên để vẫn ngắm được kiện kế tiếp */
@@ -10711,6 +10726,7 @@ function custDyn(){
     ${left?`<button class="pri" style="width:100%;min-height:54px;font-size:18px" data-act="start">Bắt đầu phiếu xuất mới${new Set(bx.map(b=>b.cont)).size>1?' (tất cả cont)':''}</button><p class="mute" style="text-align:center;margin:4px 0 0">Bấm để mở phiếu và quét</p>`:`<p class="card" style="color:var(--ok);font-weight:700">Khách này đã xuất đủ tất cả thùng.</p><button style="width:100%" data-act="start">Còn kiện dư? Mở phiếu xuất kiện dư</button>`}`}
   ${rv.length?`<p style="margin:12px 0 0"><b>Có thể cùng khách</b> <span class="mute">(chưa gộp)</span></p>${rv.map(r=>revCard(r)).join('')}`:''}
   ${slip&&slip.errs.length?`<details class="card"><summary><b style="color:var(--bad)">${slip.errs.length} lần quét lỗi trong phiếu này</b></summary>${slip.errs.slice().reverse().map(e=>`<div class="err">${esc(fmt(e.t).slice(11))} · <code>${esc(e.raw)}</code><br>${esc(e.msg)}</div>`).join('')}</details>`:''}
+  ${handBtn({cust:cur},'c:'+cur)}
   <div class="chips">${[['all','Tất cả'],['left','Còn thiếu'],...(slip?[['here','Trong phiếu này']]:[]),...(nokgN||filter==='nokg'?[['nokg',`Chưa có kg (${nokgN})`]]:[])].map(([k,l])=>`<button data-filter="${k}" aria-pressed="${filter===k}">${l}</button>`).join('')}</div>
   ${(()=>{const cst=contStat(bx),ci=new Map(cst.map((x,i)=>[x.c,i]));let lastC=null;const opC=c=>filter!=='all'||cOpen.has(c),opO=r=>filter!=='all'||oOpen.has(r),exDone=new Set(),exAt=c=>{exDone.add(c);if(!opC(c))return'';return exBlock(exBy.get(c)||[],'c:'+c,'Dư so với file',slip)};return Object.entries(groups).sort((a,b)=>(ci.get(a[1][0].cont)-ci.get(b[1][0].cont))||(a[0]<b[0]?-1:a[0]>b[0]?1:0)).map(([ref,list])=>{const o=S.orders.get(ref)||{},vis=list.filter(show);if(!vis.length)return'';const d=list.filter(b=>b.st==='xuat').length;
     const c0=list[0].cont,x=cst[ci.get(c0)],cb=c0!==lastC?bx.filter(b=>b.cont===c0):[],kt=kgSum(cb),ko=kgSum(cb.filter(b=>b.st==='xuat')),kl=kt.kg-ko.kg,hd=c0!==lastC?`<button class="conth" data-copen="${esc(c0)}"><span>${opC(c0)?'▾':'▸'} Cont ${esc(cl(c0))}</span><span>${filter==='left'?`còn ${x.n-x.out} kiện${kt.kg?` · ${kgF(kl)} kg`:''}`:`đã xuất ${x.out}/${x.n}${exCnt.get(c0)?` +${exCnt.get(c0)} dư`:''}${kt.kg?` · ${kgF(ko.kg)}/${kgF(kt.kg)} kg`:''}`}</span></button>${kt.no?`<button class="nokg" data-filter="nokg">${kt.no} kiện chưa có kg ›</button>`:''}${!slip&&cst.length>1&&x.out<x.n?`<button style="width:100%;margin-top:6px;border:2px solid var(--acc);font-weight:700" data-act="scont" data-c="${esc(c0)}">Xuất cont ${esc(cl(c0))} (còn ${x.n-x.out} kiện${kt.kg?` · ${kgF(kl)} kg`:''})</button>`:''}`:'';const pre=c0!==lastC&&lastC!==null?exAt(lastC):'';lastC=c0;if(!opC(c0))return pre+hd;const oo=opO(ref),ok=kgSum(list).kg;
@@ -10737,7 +10753,7 @@ let ac;
 function beep(k){if(k===true)k='ok';if(k===false)k='bad';if(S.kv.snd!==false)try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;const tone=(f,s,d)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(ac.destination);o.start(t+s);o.stop(t+s+d)};
   if(k==='ok')tone(1400,0,.12);else if(k==='dup'){tone(880,0,.08);tone(880,.14,.08)}else if(k==='nc'){tone(1000,0,.1);tone(1400,.13,.1)}else if(k==='nb'){tone(600,0,.07);tone(600,.11,.07);tone(600,.22,.07)}else{tone(320,0,.25);tone(240,.3,.35)}}catch(e){}
   if(S.kv.vib!==false)try{navigator.vibrate&&navigator.vibrate(k==='ok'?60:k==='dup'?[50,60,50]:k==='nc'?[60,80,60]:k==='nb'?[80,50,80,50,80]:[300,100,300])}catch(e){}}
-function addDup(b,ctx){b.dups=(b.dups||[]).concat({t:Date.now(),ctx}).slice(-20);saveBox(b)}
+function addDup(b,ctx,how){b.dups=(b.dups||[]).concat({t:Date.now(),ctx,...(how?{how}:{})}).slice(-20);saveBox(b)}
 const dupN=b=>(b.dups||[]).length;
 const sizeTxt=b=>b.size?String(b.size).replace(/[×*]/g,'x')+' (mm)':'';
 const CATV={'橱柜':'Tủ bếp','集成家居':'Tủ áo, nội thất','衣柜':'Tủ áo','木门':'Cửa gỗ, ốp tường','卫浴':'Thiết bị vệ sinh','家配':'Giường, nội thất rời','护墙板':'Ốp tường','装甲门':'Cửa chống trộm'};
@@ -10816,26 +10832,121 @@ function wireScan(){
   if($('#photo'))$('#photo').onchange=e=>{const fl=e.target.files[0];e.target.value='';if(fl)decodePhoto(fl)};
   if($('#pick'))$('#pick').onchange=async e=>{const fs=[...e.target.files];e.target.value='';for(const fl of fs){await decodePhoto(fl);if(fs.length>1)await new Promise(r=>setTimeout(r,1500))}};
   if($('#typ'))wireTyper()}
+/* gõ tay (24/12): chỉ hiện kiện chưa quét, chọn xong phải so tem rồi mới tính; máy quét cầm tay vẫn đi thẳng */
 function wireTyper(){const inDlg=tab==='ship',fin=()=>{if(inDlg)closeDlg()};
-  const ti=$('#typ'),sg=$('#sug');let typedFast=0,lastKey=0;
+  const ti=$('#typ'),sg=$('#sug');let typedFast=0,lastKey=0;wireAbc();
+  const ask=b=>{const v=ti.value;typedFast=0;confirmDlg(b,'go',()=>{if(inDlg)moreDlg();else closeDlg();const i=$('#typ');if(i){i.value=v;i.oninput();i.focus()}})};
   ti.onkeydown=e=>{const n=performance.now();if(n-lastKey<35)typedFast++;lastKey=n;
-    if(e.key==='Enter'){e.preventDefault();const v=ti.value.trim();if(!v)return;const m=matchTyped(v);
-      if(typedFast>4){fin();handleScan(v,'may')}else if(m.length===1){fin();pickBox(m[0],'go')}else if(m.length>1){typedFast=0;toast('Có '+m.length+' kiện khớp: bấm chọn đúng kiện trong danh sách');ti.oninput();return}else if(v.replace(/\s/g,'').length>=12){fin();handleScan(v,'go')}else{feedback('warn','Không tìm thấy: '+v,'Không có kiện nào khớp. Gõ số cuối mã dưới QR hoặc một đoạn mã đơn REF NO. Không ghi vào lỗi.',false);if(inDlg)toast('Không tìm thấy: '+v);beep('dup')}ti.value='';sg.hidden=true;typedFast=0}};
-  ti.oninput=()=>{const v=ti.value.trim();if(v.length<3){sg.hidden=true;return}const all=matchTyped(v),m=all.slice(0,30);const tot={};m.forEach(b=>{if(!(b.ref in tot))tot[b.ref]=[...S.boxes.values()].filter(x=>x.ref===b.ref).length});
-    sg.hidden=false;sg.innerHTML=m.length?(all.length>30?`<div class="mute" style="padding:6px 10px">${all.length} kiện khớp, gõ thêm để lọc</div>`:'')+m.map(b=>{const dn=typedDone(b),c=b.code||b.scan2;return`<button data-pick="${esc(b.id)}" style="${dn?'opacity:.45':''}"><span style="font-family:ui-monospace,Menlo,monospace;font-size:13px">${refHTML(b)}</span> · <b>${tab==='recv'&&b.virt&&!b.scan2?(()=>{const f=ncBoxes(b.ref);return`không có mã QR · đã nhận ${f.filter(x=>x.st!=='chua').length}/${f.length} · bấm để +1`})():`kiện ${esc(b.pkg)}/${tot[b.ref]}`}</b><br><span class="mute" style="font-size:13px">${c?esc(short(c))+' · ':''}${esc(tab==='recv'?CL(b.cust):b.cust===actCust()?(tab==='zone'?'✓ Khách của khu này':'✓ Khách này'):'Khách khác: '+CL(b.cust))} · ${dn?'<b>'+esc(tab==='ship'?(b.st==='xuat'?'Đã xuất':ST[b.st]):tab==='zone'?'Đã thấy ở khu này':ST[b.st])+'</b>':esc(ST[b.st])}</span></button>`}).join(''):'<div class="mute" style="padding:10px">Không có kiện nào khớp (gõ số cuối mã dưới QR hoặc một đoạn REF NO)</div>'};
-  sg.onclick=e=>{const p=e.target.closest('[data-pick]');if(!p)return;fin();pickBox(S.boxes.get(p.dataset.pick),'go');ti.value='';sg.hidden=true}}
+    if(e.key==='Enter'){e.preventDefault();const v=ti.value.trim();if(!v)return;
+      if(typedFast>4){fin();handleScan(v,'may');ti.value='';sg.hidden=true;typedFast=0;return}
+      typedFast=0;const all=matchTyped(v),m=all.filter(b=>!typedDone(b)),tl=v.replace(/\D/g,'').length>=6?m.filter(b=>tailHit(b,tN(v))):[];
+      if(m.length===1)return ask(m[0]);if(tl.length===1)return ask(tl[0]);
+      if(all.length){toast(m.length?'Có '+m.length+' kiện khớp: bấm chọn đúng kiện trong danh sách':'Kiện khớp đã quét rồi, xem trong danh sách');ti.oninput();return}
+      if(v.replace(/\s/g,'').length>=12){const r=resolve(v);if(r.box)return ask(r.box);fin();handleScan(v,'go')}
+      else{feedback('warn','Không tìm thấy: '+v,'Không có kiện nào khớp. Gõ 6 số cuối dưới mã QR, hoặc bấm ABC để gõ mã đơn REF NO. Không ghi vào lỗi.',false);if(inDlg)toast('Không tìm thấy: '+v);beep('dup')}ti.value='';sg.hidden=true}};
+  ti.oninput=()=>{const v=ti.value.trim();if(!v)typedFast=0;if(v.length<3){sg.hidden=true;return}
+    const all=matchTyped(v),un=all.filter(b=>!typedDone(b)),dn=all.filter(typedDone),mine=un.filter(typedCtx),oth=un.filter(b=>!typedCtx(b)),tot=refTot();
+    const row=b=>`<button data-pick="${esc(b.id)}">${tab==='recv'&&b.virt&&!b.scan2?(f=>`<span class="cd">${refHTML(b)}</span><br><b>không có mã QR · đã nhận ${f.filter(x=>x.st!=='chua').length}/${f.length}</b>`)(ncBoxes(b.ref)):rowTxt(b,tot)}<br><span class="mute" style="font-size:13px">${esc(CL(b.cust))}${tab==='ship'&&b.st==='chua'?' · Chưa nhận':''}</span></button>`;
+    const sec=(h,l,k)=>l.length?`<div class="gh">${h} (${l.length})</div>${l.slice(0,k).map(row).join('')}${l.length>k?`<div class="mute" style="padding:6px 10px">Còn ${l.length-k} kiện nữa, gõ thêm số để lọc</div>`:''}`:'';
+    sg.hidden=false;sg.innerHTML=(all.length?sec(tab==='recv'?'Cont đang nhận':'Khách này',mine,20)+sec(tab==='recv'?'Cont khác':'Khách khác',oth,mine.length?5:15)+(un.length?'':'<div style="padding:10px">Không còn kiện <b>chưa quét</b> nào khớp.</div>')
+      +(dn.length&&(!un.length||v.length>=5)?`<div class="gh">Đã quét rồi (${dn.length}), bấm để xem</div>${dn.slice(0,5).map(b=>`<button class="dn" data-done="${esc(b.id)}">${rowTxt(b,tot)}<br><span class="mute" style="font-size:13px">${esc(CL(b.cust))} · ${tab==='zone'?'Đã thấy ở khu này':ST[b.st]+(tab==='recv'&&b.rhow==='go'||b.st==='xuat'&&manS(b)?' · nhập tay':'')}</span></button>`).join('')}`:'')
+      :'<div class="mute" style="padding:10px">Không có kiện nào khớp. Kiểm tra lại số, hoặc bấm ABC để gõ mã đơn REF NO.</div>')};
+  sg.onclick=e=>{const p=e.target.closest('[data-pick],[data-done]');if(!p)return;const b=S.boxes.get(p.dataset.pick||p.dataset.done);if(!b)return;if(p.dataset.done)return histDlg(b);ask(b)}}
+const refTot=()=>{const m={};for(const b of S.boxes.values())m[b.ref]=(m[b.ref]||0)+1;return m};
+/* 6 số cuối in dưới QR; mã dạng 26111201208-1 thì lấy 6 số trước dấu gạch + đuôi */
+const tailLen=c=>{const m=String(c).match(/-\d+$/);return m?6+m[0].length:6};
+const tailHTML=b=>{const c=b.code||b.scan2||'',k=tailLen(c);return c?`${esc(c.slice(0,-k))}<b>${esc(c.slice(-k))}</b>`:'<i>không có mã QR</i>'};
+const rowTxt=(b,tot)=>`<span class="cd">${tailHTML(b)}</span><br><span style="font-family:ui-monospace,Menlo,monospace;font-size:13px">${refHTML(b)}</span> · kiện ${esc(b.pkg)}/${tot[b.ref]}${b.size?' · '+esc(sizeTxt(b)):''}`;
+/* thẻ so với tem: mã đơn, số dưới QR, kích thước */
+function cmpCard(b,noNote){const c=b.code||b.scan2||'',k=tailLen(c),r=String(b.ref||''),m=r.match(/^(VNHC[A-Z]{2})(.+)$/);
+  return`<div class="cmpc"><div><span class="k">Mã đơn (REF NO)</span><span class="v">${m?`<i>${esc(m[1])}</i>${esc(m[2])}`:esc(r)}</span></div><div><span class="k">Số dưới mã QR</span><span class="v">${c?`<i>${esc(c.slice(0,-k))}</i>${esc(c.slice(-k))}`:'không có mã QR'}</span></div>${b.size?`<div><span class="k">Kích thước (mm)</span><span class="v">${esc(String(b.size).replace(/[×*]/g,' x '))}</span></div>`:''}<div class="o"><b>${esc(CL(b.cust))}</b><br><span class="mute">Kiện ${esc(b.pkg)}/${refTot()[b.ref]} · cont ${esc(cl(b.cont))}${b.gw?` · ${Math.round(b.gw*100)/100} kg`:''}${b.name?' · '+esc(b.name):''}</span></div></div>${noNote?'':'<p class="mute" style="margin:0">Số "1 OF 0" trên tem không phải số kiện trong app, đừng so số đó.</p>'}`}
+let cfOk=null,cfNo=null;
+/* không để nút nào được chọn sẵn: phím Enter của máy quét không bấm nhầm */
+function calmFocus(){const h=$('#dlgIn h3');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}$('#dlgIn').scrollTop=0}
+function confirmDlg(b,how,back){const slip=tab==='ship'?openSlipOf(cur):null,bad=slip&&b.cust!==cur&&!revBetween(b.cust,cur);
+  cfNo=back;cfOk=()=>{closeDlg();const ti=$('#typ'),sg=$('#sug');if(ti)ti.value='';if(sg)sg.hidden=true;pickBox(b,how)};
+  showDlg(`<h3>So với tem: có đúng kiện này không?</h3>${bad?`<p class="err" style="font-weight:700;color:var(--bad)">Kiện này của khách khác, không tính vào phiếu này được.</p>`:''}${cmpCard(b)}<div class="big2"><button class="pri" data-act="cfok">Đúng kiện này</button><button data-act="cfno">Không phải, tìm lại</button></div>`);calmFocus()}
+/* ---------- kiện nhập tay: hỏi lại, đổi kiện, bỏ ra (24/12) ---------- */
+const manS=b=>b.how==='go'||b.how==='tay',isR=b=>b.st!=='chua'&&(b.rhow==='go'||b.rhow==='nt'),isS=b=>b.st==='xuat'&&manS(b);
+/* bằng chứng: sau lần nhập tay, camera quét trúng chính kiện đó */
+const evOf=(b,k)=>(b.dups||[]).find(d=>d.how!=='go'&&(k==='r'?d.ctx==='Nhận cont'&&d.t>(b.rt||0):/^Xuất /.test(d.ctx||'')&&d.t>(b.t||0)));
+const needChk=(b,k)=>!b.virt&&(k==='r'?isR(b)&&!b.hokR:isS(b)&&!b.hokS)&&!!evOf(b,k);
+const HOLD=15000;/* vừa gõ xong mà camera đọc được luôn: vẫn là kiện đang cầm, không hỏi */
+const askable=(b,k,how)=>how!=='go'&&how!=='tay'&&!b.virt&&(k==='r'?b.rhow==='go'&&!b.hokR&&Date.now()-b.rt>HOLD:isS(b)&&!b.hokS&&Date.now()-b.t>HOLD);
+const manT=(b,k)=>k==='r'?b.rt:b.t,tmS=t=>{const f=fmt(t);return f?f.slice(11)+' ngày '+f.slice(0,5):'?'};
+function askDlg(b,k,slip,raw){hideBig();
+  showDlg(`<h3>Lần trước có chọn nhầm không?</h3><p style="margin:0 0 6px">Camera vừa quét trúng kiện này, nhưng lúc <b>${esc(tmS(manT(b,k)))}</b> bạn đã <b>nhập tay</b> nó${k==='s'?` vào phiếu ${esc(b.slip)}`:''}. Nếu lúc đó bạn cầm kiện khác thì kiện kia vẫn đang báo thiếu.</p>${cmpCard(b,true)}<div class="big2"><button class="pri" data-act="askbad">Nhầm, chọn lại kiện đúng</button><button data-act="askok">Không nhầm, vẫn là kiện này</button><button data-close style="border:0;background:none;font-weight:500;min-height:44px">Để sau</button></div>`);calmFocus();
+  askSt={id:b.id,k,slip:slip&&slip.id,raw}}
+let askSt=null,fixSt=null,handSc=null;
+function askOk(){const{id,k,slip,raw}=askSt,b=S.boxes.get(id),s=slip&&S.slips.get(slip);closeDlg();if(!b)return;b[k==='r'?'hokR':'hokS']=true;saveBox(b);
+  if(k==='s'&&s&&b.slip!==s.id)return shipped(s,raw||b.code,`Thùng đã xuất trước đó ở phiếu ${b.slip} (${fmt(b.t)})`,b.slip);toast('Đã ghi: vẫn là kiện đó, không cộng thêm',3000);rerender()}
+function handList(sc){const l=[];for(const b of S.boxes.values()){if((sc.all||sc.r)&&isR(b))l.push({b,k:'r'});if(isS(b)&&(sc.all||(sc.slip?b.slip===sc.slip:sc.cust?b.cust===sc.cust:false)))l.push({b,k:'s'})}
+  return l.map(x=>({...x,w:needChk(x.b,x.k),t:manT(x.b,x.k)})).sort((a,b)=>(b.w-a.w)||(b.t-a.t))}
+const handBtn=(sc,attr)=>{const l=handList(sc),w=l.filter(x=>x.w).length;return l.length?`<button data-hand="${esc(attr)}" style="width:100%;margin-top:8px">Kiện nhập tay: <b>${l.length}</b>${w?` · <b style="color:var(--bad)">${w} cần xem</b>`:''} ›</button>`:''};
+const scOf=a=>a==='r'?{r:true}:a[0]==='c'?{cust:a.slice(2)}:{slip:a.slice(2)};
+function handDlg(a){handSc=a;const l=handList(scOf(a)),w=l.filter(x=>x.w),o=l.filter(x=>!x.w),tot=refTot();
+  const row=({b,k,t,w})=>{const key=k+'|'+b.id,ev=evOf(b,k),nx=k==='r'&&b.st==='xuat'&&!manS(b)&&!b.virt;
+    return`<div class="hrow"><div class="cd">${tailHTML(b)}</div><div style="font-size:14px"><span style="font-family:ui-monospace,Menlo,monospace">${refHTML(b)}</span> · kiện ${esc(b.pkg)}/${tot[b.ref]}${b.size?' · '+esc(sizeTxt(b)):''}<br>${esc(CL(b.cust))}</div><div class="mute">Nhập tay ${esc(tmS(t))} · ${k==='r'?'nhận cont '+esc(cl(b.cont)):'phiếu '+esc(b.slip)}${b.note&&b.note!=='Nhập tay'&&k==='s'?' · '+esc(b.note):''}</div>${w?`<div style="color:var(--bad);font-size:14px;font-weight:700">Camera quét trúng lại lúc ${esc(tmS(ev.t))}, có thể đã chọn nhầm</div>`:nx?`<div class="mute">Lúc xuất camera đọc được tem này</div>`:''}
+    <div class="row">${w?`<button data-hok="${esc(key)}">Không nhầm</button>`:''}<button data-hfix="${esc(key)}" ${w?'class="pri"':''}>Đổi kiện</button><button data-hdel="${esc(key)}">Bỏ ra</button></div></div>`};
+  showDlg(`<h3>Kiện nhập tay (${l.length})</h3>${w.length?`<p style="margin:0"><b style="color:var(--bad)">Cần xem (${w.length})</b></p>${w.map(row).join('')}`:''}${o.length?`${w.length?`<p style="margin:14px 0 0"><b>Còn lại (${o.length})</b></p>`:''}${o.map(row).join('')}`:''}${l.length?'':'<p class="mute">Không có kiện nào nhập tay.</p>'}<div class="acts"><button data-close>Đóng</button></div>`);calmFocus()}
+const fixCand=(b,k)=>k==='r'?x=>x!==b&&(x.st==='chua'||(x.st==='xuat'&&x.prev!=='nhan'&&!x.rt)):x=>x!==b&&x.st!=='xuat'&&x.cust===(S.slips.get(b.slip)||b).cust;
+/* đổi / bỏ sẽ làm gì với kiện đã chọn nhầm */
+const evSlip=(b,ev)=>{const s=ev&&S.slips.get(String(ev.ctx).slice(5));return s&&s.cust===b.cust?s:null};
+function oldFx(b,k){const ev=evOf(b,k);if(k==='r')return b.st==='xuat'?'vẫn là đã xuất':ev?`vẫn là đã nhận, theo lần camera quét ${tmS(ev.t)}`:'trở về "Chưa nhận"';
+  const s=evSlip(b,ev);return s?`vẫn là đã xuất ở phiếu ${s.id}, theo lần camera quét ${tmS(ev.t)}`:`ra khỏi phiếu ${b.slip}, trở về "${ST[b.prev||'chua']}"`}
+function fixDlg(b,k,from,q){fixSt={id:b.id,k,from};const cand=fixCand(b,k),tot=refTot();
+  const near=[...S.boxes.values()].filter(x=>cand(x)&&x.cust===b.cust&&(k==='s'||(x.cont===b.cont&&x.st==='chua'))).map(x=>({x,s:(String(x.pkg)===String(b.pkg)?0:3)+lev(x.ref,b.ref)})).sort((a,c)=>a.s-c.s||(a.x.ref<c.x.ref?-1:1)||a.x.pkg-c.x.pkg);
+  const row=x=>`<button data-fixto="${esc(x.id)}">${rowTxt(x,tot)}<br><span class="mute" style="font-size:13px">${esc(CL(x.cust))} · ${esc(cl(x.cont))} · ${x.st==='xuat'?'Đã xuất, chưa có lần nhận':ST[x.st]}</span></button>`;
+  showDlg(`<div class="fixs"><h3>Kiện đúng là kiện nào?</h3><p style="margin:0 0 6px">Đang thay cho kiện nhập tay lúc ${esc(tmS(manT(b,k)))}:<br><span class="hrow cd" style="border:0;padding:0">${tailHTML(b)}</span> · ${refHTML(b)}</p>${typerHTML('Gõ 6 số cuối dưới mã QR')}<div class="big2">${from==='ask'?'<button data-act="fixnone">Không nhớ kiện nào</button>':''}<button data-act="fixback">Quay lại</button></div></div>`);
+  const ti=inp('#typ'),sg=inp('#sug');wireAbc();
+  ti.oninput=()=>{const v=ti.value.trim();sg.hidden=false;
+    if(v.length<3){sg.innerHTML=near.length?`<div class="gh">Kiện chưa quét của khách này (${near.length}), giống nhất ở trên</div>${near.slice(0,15).map(o=>row(o.x)).join('')}${near.length>15?'<div class="mute" style="padding:6px 10px">Còn nữa, gõ số để tìm</div>':''}`:`<div class="mute" style="padding:10px">Khách này không còn kiện nào ${k==='r'?'chưa nhận':'chưa xuất'}. Gõ số để tìm kiện khác.</div>`;return}
+    const all=matchTyped(v),m=all.filter(cand),no=all.filter(x=>!cand(x));
+    sg.innerHTML=m.slice(0,20).map(row).join('')+(m.length>20?`<div class="mute" style="padding:6px 10px">${m.length} kiện khớp, gõ thêm để lọc</div>`:'')+(!m.length&&no.length?`<div style="padding:10px">${no.slice(0,3).map(x=>`<b>${esc((x.code||x.scan2||x.ref).slice(-tailLen(x.code||x.scan2||'')))}</b>: ${x===b?'chính là kiện đang sửa':k==='s'&&x.st!=='xuat'?'của khách khác, '+esc(CL(x.cust)):esc(ST[x.st].toLowerCase())+' rồi'}`).join('<br>')}. Không chọn được.</div>`:all.length?'':'<div class="mute" style="padding:10px">Không có kiện nào khớp.</div>')};
+  ti.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const m=matchTyped(ti.value.trim()).filter(cand);if(m.length===1)fixAsk(m[0])};
+  sg.onclick=e=>{const p=e.target.closest('[data-fixto]');if(p)fixAsk(S.boxes.get(p.dataset.fixto))};
+  ti.value=q||'';ti.oninput();calmFocus()}
+function fixAsk(nb){const{id,k,from}=fixSt,b=S.boxes.get(id),ti=dlg.querySelector('#typ'),q=ti?ti.value:'';if(!b||!nb)return;
+  cfNo=()=>fixDlg(b,k,from,q);cfOk=()=>doFix(b,k,nb,from);
+  showDlg(`<h3>Đổi sang kiện này?</h3>${cmpCard(nb)}<p style="margin:10px 0 0">Kiện này: ${k==='r'?`tính đã nhận lúc ${esc(tmS(b.rt))}`:`tính vào phiếu ${esc(b.slip)}, lúc ${esc(tmS(b.t))}`}.<br>Kiện cũ <b>${esc((b.code||b.scan2||b.ref).slice(-tailLen(b.code||b.scan2||'')))}</b>: ${esc(oldFx(b,k))}.</p><div class="big2"><button class="pri" data-act="cfok">Đúng, đổi kiện</button><button data-act="cfno">Không phải, tìm lại</button></div>`);calmFocus()}
+function delAsk(b,k){cfNo=()=>handSc?handDlg(handSc):closeDlg();cfOk=()=>doFix(b,k,null,'hand');
+  showDlg(`<h3>Bỏ lần nhập tay này?</h3>${cmpCard(b,true)}<p style="margin:10px 0 0">Kiện này ${esc(oldFx(b,k))}.</p><div class="big2"><button class="danger" data-act="cfok">Bỏ ra</button><button data-act="cfno">Không</button></div>`);calmFocus()}
+/* ghi kiện + phiếu trong một lần lưu: không bao giờ chỉ lưu được một nửa */
+function saveFix(bs,sl){dirty();if(!storageOK)return Promise.resolve();return new Promise((res,rej)=>{const tx=idb.transaction(['boxes','slips'],'readwrite');bs.forEach(b=>tx.objectStore('boxes').put(b));sl.forEach(s=>tx.objectStore('slips').put(s));tx.oncomplete=res;tx.onerror=()=>{toast('LỖI lưu dữ liệu! Hãy sao lưu ngay.',6000);rej(tx.error)}})}
+async function doFix(b,k,nb,from){const ev=evOf(b,k),sl=new Set(),dropEv=()=>{b.dups=(b.dups||[]).filter(d=>d!==ev)};
+  if(!(k==='r'?isR(b):isS(b))||(nb&&!fixCand(b,k)(nb))){toast('Kiện vừa thay đổi, làm lại giúp nhé',3500);return closeDlg()}
+  if(k==='r'){if(nb){nb.rt=b.rt||Date.now();nb.rhow=nb.virt&&!nb.scan2?'nt':'go';delete nb.hokR;if(nb.st==='chua')nb.st='nhan';else nb.prev='nhan'}
+    delete b.hokR;if(b.st==='xuat'){b.rt=b.t;b.rhow=manS(b)?'':b.how}
+    else if(ev){b.rt=ev.t;b.rhow='quet';dropEv()}
+    else{b.st='chua';b.rt=0;b.rhow='';if(b.virt){b.scan2='';b.auto=0}}cfC=null}
+  else{const s=S.slips.get(b.slip),o={t:b.t,how:b.how,note:b.note||''};
+    if(nb){nb.prev=nb.st;nb.st='xuat';nb.slip=b.slip;nb.t=o.t;nb.how=o.how;nb.note=o.note;delete nb.hokS}
+    if(s){const i=s.items.findIndex(x=>x.id===b.id),it=nb?[{id:nb.id,t:o.t,how:o.how}]:[];i<0?s.items.push(...it):s.items.splice(i,1,...it);sl.add(s)}
+    delete b.hokS;b.st=b.prev||'chua';b.slip='';b.t=0;b.how='';b.note='';if(b.virt)b.scan2='';
+    const es=evSlip(b,ev);if(es){b.prev=b.st;b.st='xuat';b.slip=es.id;b.t=ev.t;b.how='quet';dropEv();es.items.push({id:b.id,t:ev.t,how:'quet'});sl.add(es)}}
+  const cs=[...sl].filter(s=>s.end);cs.forEach(s=>{s.edit=Date.now()});
+  await saveFix(nb?[b,nb]:[b],[...sl]);
+  if(cs.length&&gcid()&&!inClaude){const q=(S.kv.gq||[]).filter(x=>!cs.some(s=>s.id===x));kvSet('gq',[...q,...cs.map(s=>s.id)])}
+  if(rcust&&tab==='recv')renderRCust();else if(tab==='slips'){const y=scrollY;renderSlips();scrollTo(0,y)}else if(tab==='ship'&&!cur)render();else rerender();
+  const msg=nb?'Đã đổi sang kiện '+(nb.code?nb.code.slice(-tailLen(nb.code)):nb.ref):'Đã bỏ lần nhập tay';beep(true);
+  if(cs.length)return showDlg(`<h3>${esc(msg)}</h3><p>Phiếu đã lưu vừa thay đổi. File Excel tải trước đó là bản cũ, tải lại để có số kiện và kg mới.</p>${cs.map(s=>`<p style="margin:0"><b>${esc(s.id)}</b> · ${s.items.length} thùng · ${kgF(slipKg(s).kg)} kg</p>`).join('')}<div class="big2">${cs.map(s=>`<button class="pri" data-xslip="${esc(s.id)}">Tải Excel ${esc(s.id)}</button>`).join('')}<button data-act="fixdone">Xong</button></div>`);
+  toast(msg,3000);if(from==='hand'&&handSc)handDlg(handSc);else closeDlg()}
 const tN=x=>String(x||'').toUpperCase().replace(/[\s\-_.\/]/g,'');
+/* số gõ trùng đuôi mã QR (với mã có gạch: đuôi trước dấu gạch cũng tính) */
+const tailHit=(b,v)=>{const c=b.code||b.scan2||'';return!!c&&(tN(c).endsWith(v)||(/-\d+$/.test(c)&&tN(c.replace(/-\d+$/,'')).endsWith(v)))};
+const typedCtx=b=>tab==='recv'?zConts().has(b.cont):b.cust===actCust();
 const typedDone=b=>tab==='recv'?b.st!=='chua':tab==='zone'?b.zone===zcur:b.st==='xuat';
 function matchTyped(raw){const v=tN(raw);if(v.length<2)return[];const out=[],rpS=new Set();
   const sp=String(raw).trim().match(/^(.*?\S)[\s\-]+(\d{1,3})$/),rp=sp?tN(sp[1]):'',pk=sp?sp[2]:'';
   const tails=[];if(!sp)for(let k=1;k<=3&&k<v.length;k++){const a=v.slice(0,-k),d=v.slice(-k);if(/^\d+$/.test(d)&&/[A-Z]/.test(a)&&a.length>=2)tails.push([a,d])}
   for(const b of S.boxes.values()){const c=tN(b.code||b.scan2||''),r=tN(b.ref),pg=String(b.pkg);
-    const hitC=c&&(c.endsWith(v)||(v.length>=5&&c.includes(v)));
+    const hitC=c&&(tailHit(b,v)||(v.length>=5&&c.includes(v)));
     const hitR=((v.length>=3&&/[A-Z]/.test(v))||/^\d{5,}$/.test(v))&&r.includes(v);
     const hitRP=(rp&&rp.length>=2&&r.includes(rp)&&pg===pk)||tails.some(([a,d])=>r.includes(a)&&pg===d);
     if(hitC||hitR||hitRP){out.push(b);if(hitRP)rpS.add(b.id)}}
   if(tab==='recv'){const seen=new Set();const keep=[];for(const b of out){if(b.virt&&!b.scan2&&!rpS.has(b.id)){if(seen.has(b.ref))continue;seen.add(b.ref);const f=out.filter(x=>x.ref===b.ref&&x.virt&&!x.scan2);keep.push(f.find(x=>x.st==='chua')||f[0])}else keep.push(b)}out.length=0;out.push(...keep)}
-  const c0=actCust();return out.sort((a,b)=>(rpS.has(b.id)-rpS.has(a.id))||((b.cust===c0)-(a.cust===c0))||(typedDone(a)-typedDone(b))||(a.ref<b.ref?-1:a.ref>b.ref?1:(a.pkg-b.pkg)||0))}
+  const cs=tab==='recv'?zConts():null,c0=actCust(),cx=b=>cs?cs.has(b.cont):b.cust===c0,th=new Set(v.length>=5?out.filter(b=>tailHit(b,v)).map(b=>b.id):[]);
+  return out.sort((a,b)=>(rpS.has(b.id)-rpS.has(a.id))||(th.has(b.id)-th.has(a.id))||(cx(b)-cx(a))||(typedDone(a)-typedDone(b))||(a.ref<b.ref?-1:a.ref>b.ref?1:(a.pkg-b.pkg)||0))}
 
 /* ---------- scan logic ---------- */
 const codeIdx=()=>{const m=new Map();for(const b of S.boxes.values()){if(b.code)m.set(b.code,b);if(b.scan2)m.set(b.scan2,b)}return m};
@@ -10890,12 +11001,13 @@ function shipped(slip,raw,msg,sid){slip.errs.push({t:Date.now(),raw:String(raw).
 function err(slip,raw,msg){slip.errs.push({t:Date.now(),raw:String(raw).slice(0,120),msg});saveSlip(slip);feedback('bad','SAI: '+msg,msg+'. Không tính vào phiếu.',{h:'KHÔNG TÍNH',m:'',line:'✗ '+msg,ms:3000});beep(false);rerender()}
 function pickBox(b,how,raw){if(b&&how==='go'&&(b.code||b.scan2))recent.set(b.code||b.scan2,Date.now());if(tab==='zone')return zoneBox(b,how,raw);if(tab==='recv')return b&&b.virt&&!b.scan2&&how==='go'?ncAdd(b.ref,'nt'):recvBox(b,how);const slip=openSlipOf(cur);if(!slip||!b)return;
   if(b.cust!==cur){const r=revBetween(b.cust,cur);if(r)return maybeSame(r,b);return wrongCust(slip,raw||b.code,b.cust,`đơn ${b.ref} · kiện ${b.pkg}`)}
-  if(b.st==='xuat'&&b.slip===slip.id){feedback('warn',`Quét trùng, kiện này đã tính rồi: kiện ${b.pkg} · ${short(b.code||b.scan2)}`,`Kiện này đã tính trong phiếu, không cộng thêm, không cần thêm tay. Lần trùng thứ ${dupN(b)+1}.`,{h:'QUÉT TRÙNG',m:'Đã tính rồi · không cộng thêm',line:`Quét trùng · ${b.virt?'kiện không mã':'kiện '+b.pkg} đã tính rồi, không cộng thêm`});addDup(b,'Xuất '+slip.id);beep('dup');rerender();return}
+  if(b.st==='xuat'&&askable(b,'s',how)){addDup(b,'Xuất '+slip.id,how);feedback('warn',`Kiện ${b.pkg} · ${short(b.code||b.scan2)} đã nhập tay trước đó`,'',false);beep('dup');say('Kiện này đã nhập tay. Lần trước có chọn nhầm không?');rerender();return askDlg(b,'s',slip,raw)}
+  if(b.st==='xuat'&&b.slip===slip.id){feedback('warn',`Quét trùng, kiện này đã tính rồi: kiện ${b.pkg} · ${short(b.code||b.scan2)}`,`Kiện này đã tính trong phiếu, không cộng thêm, không cần thêm tay. Lần trùng thứ ${dupN(b)+1}.`,{h:'QUÉT TRÙNG',m:'Đã tính rồi · không cộng thêm',line:`Quét trùng · ${b.virt?'kiện không mã':'kiện '+b.pkg} đã tính rồi, không cộng thêm`});addDup(b,'Xuất '+slip.id,how);beep('dup');rerender();return}
   if(b.st==='xuat')return shipped(slip,raw||b.code,`Thùng đã xuất trước đó ở phiếu ${b.slip} (${fmt(b.t)})`,b.slip);
   doShip(b,slip,how);const bx=slipBx(slip),left=bx.filter(x=>x.st!=='xuat').length;
   if(!inScope(slip,b)){feedback('warn',`ĐÃ TÍNH · kiện ${b.pkg} thuộc cont khác: ${cl(b.cont)}`,`${b.name} · đơn ${b.ref}. Phiếu này đang xuất cont ${cl(slip.cont)}.`,{h:'KHÁC CONT',m:'Cont '+cl(b.cont)+' · kiện '+b.pkg,line:`⚠ Đã tính · kiện ${b.pkg} thuộc cont khác ${cl(b.cont)}`,ms:2500});beep('dup');return}
   feedback('ok',left?`ĐÚNG: kiện ${b.pkg} · ${b.name}`:slip.cont?`ĐỦ HÀNG cont ${cl(slip.cont)}!`:'ĐỦ HÀNG! Đã quét hết thùng của khách',`${b.name} · đơn ${b.ref}${left?'':' · còn kiện dư thì quét tiếp hoặc vào Thêm…'}`,{h:left?'ĐÚNG':'ĐỦ HÀNG',m:'Kiện '+b.pkg,line:left?`✓ Kiện ${b.pkg} · ${b.name}`:slip.cont?`✓ Đủ hàng cont ${cl(slip.cont)}`:'✓ Đủ hàng: đã quét hết thùng trong file'});beep(true)}
-function doShip(b,slip,how,note){b.prev=b.st;b.st='xuat';b.slip=slip.id;b.t=Date.now();b.how=how;b.note=note||'';slip.items.push({id:b.id,t:b.t,how});lastId=b.id;saveBox(b);saveSlip(slip);rerender()}
+function doShip(b,slip,how,note){delete b.hokS;b.prev=b.st;b.st='xuat';b.slip=slip.id;b.t=Date.now();b.how=how;b.note=note||'';slip.items.push({id:b.id,t:b.t,how});lastId=b.id;saveBox(b);saveSlip(slip);rerender()}
 function unship(b){const slip=S.slips.get(b.slip);if(slip){slip.items=slip.items.filter(i=>i.id!==b.id);saveSlip(slip)}b.st=b.prev||'chua';b.slip='';b.t=0;b.how='';b.note='';if(b.virt)b.scan2='';saveBox(b)}
 let rrT;function rerender(){clearTimeout(rrT);rrT=setTimeout(()=>{const d=$('#dyn');if(!d){const w=$('#wcard');if(w)w.innerHTML=waitCard();return}d.innerHTML=tab==='zone'?zoneDyn():tab==='recv'?recvDyn():custDyn();const sl=$('#sline');if(sl&&tab==='ship')sl.innerHTML=slineHTML();updEndbar()},60)}
 
@@ -10999,9 +11111,9 @@ function addRunk(raw,hint,w,img){const l=(S.kv.runk||[]).map(u=>u.raw===raw?{...
 function recvBox(b,how){const z=zinfo(b.cust);
   if(b.st==='xuat'){feedback('warn big','Kiện này ĐÃ XUẤT rồi',`Phiếu ${b.slip} · ${b.cust}`);beep(false);say('Kiện đã xuất rồi');return}
   const cs=zConts(),other=!cs.has(b.cont);
-  if(b.st==='nhan'){addDup(b,'Nhận cont');showZone(b.cust,`Đã nhận lúc ${fmt(b.rt||b.zt).slice(11)} · trùng ${dupN(b)} lần · kiện ${b.pkg} · ${short(b.code||b.scan2)}`,'','',true);beep('dup');rerender();say('Quét trùng. '+sayName(b.cust));return}
+  if(b.st==='nhan'){const aq=askable(b,'r',how);addDup(b,'Nhận cont',how);showZone(b.cust,`Đã nhận lúc ${fmt(b.rt||b.zt).slice(11)} · trùng ${dupN(b)} lần · kiện ${b.pkg} · ${short(b.code||b.scan2)}`,'','',true);beep('dup');rerender();say(aq?sayName(b.cust)+'. Kiện này đã nhập tay. Lần trước có chọn nhầm không?':'Quét trùng. '+sayName(b.cust));if(aq)askDlg(b,'r');return}
   if(other){cs.add(b.cont);kvSet('zconts',[...cs]);toast('Đã bật thêm cont '+cl(b.cont),3000);setTimeout(render,50)}
-  b.st='nhan';b.rt=Date.now();b.rhow=how;lastId=b.id;saveBox(b);
+  b.st='nhan';b.rt=Date.now();b.rhow=how;delete b.hokR;lastId=b.id;saveBox(b);
   const x=rCusts().find(q=>q.c===b.cust);
   showZone(b.cust,`${how==='tu'?'TỰ GÁN đơn '+b.ref+' (kiện không có mã QR, đổi được ở mục Kiện không có mã QR) · ':''}Kiện ${b.pkg} · ${short(b.code||b.scan2)} · đã nhận ${x?x.got:'?'}/${x?x.tot:'?'}${other?' · cont '+cl(b.cont):''}`);beep(true);say(sayName(b.cust)+(how==='tu'?'. Tự gán':''));rerender()}
 function zEditDlg(c){const z=zinfo(c);showDlg(`<h3>Khu cho khách</h3><p class="mute">${esc(c)}</p><label>Số khu<input type="text" inputmode="numeric" id="zn" value="${esc(z.n)}"></label><label>Tên đọc to (VD: anh Việt)<input type="text" id="znm" value="${esc(z.nm)}"></label><p>Màu</p><div class="row">${PAL.map(p=>`<label style="cursor:pointer"><input type="radio" name="zcol" value="${p}" ${p===z.color?'checked':''}> <span class="sw" style="background:${p};color:${txtOn(p)}">${esc(z.n)}</span></label>`).join('')}</div><input type="hidden" id="zc" value="${esc(z.color)}"><div class="acts"><button data-close>Hủy</button><button class="pri" data-zsave="${esc(c)}">Lưu</button></div>`)}
@@ -11015,6 +11127,7 @@ function recvDyn(){const rc=rCusts(),tot=rc.reduce((a,x)=>a+x.tot,0),got=rc.redu
   const nd=recvDups().length;
   return`<div class="stat s4"><div><b style="color:var(--ok)">${got}</b><span>Đã nhận / ${tot}</span></div><button data-act="missing"><b>${tot-got}</b><span>Chưa nhận ›</span></button><button data-act="unk"><b style="color:${unk.length?'var(--bad)':'inherit'}">${unk.length}</b><span>Mã lạ ›</span></button><button data-act="dups"><b style="color:${nd?'#ff7a00':'inherit'}">${nd}</b><span>Quét trùng ›</span></button></div>
   ${(()=>{const k=rc.reduce((a,x)=>a+x.kg,0),kg=rc.reduce((a,x)=>a+x.kgg,0),no=rc.reduce((a,x)=>a+x.nokg,0);const t=kgLine(kg,k,no);return t?`<div class="mute" style="margin-top:6px">Cả cont · ${t}</div>`:''})()}
+  ${handBtn({r:true},'r')}
   <h3>Khách (bấm để xem từng kiện)</h3>
   ${rc.map(x=>{const z=zinfo(x.c),p=Math.round(x.got/x.tot*100);return`<button class="zr card" data-rcust="${esc(x.c)}">${zOn()?`<span class="sw" style="background:${z.color};color:${txtOn(z.color)}">${esc(z.n)}</span>`:''}<span class="grow" style="flex:1"><b>${esc(CL(x.c))}</b><br><span class="mute">Đã nhận <b style="color:var(--ink)">${x.got}/${x.tot}</b>${x.got===x.tot?' · <b style="color:var(--ok)">ĐỦ</b>':''}${x.vt?` · trong đó không có mã QR <b style="color:${x.vg===x.vt?'var(--ok)':'var(--bad)'}">${x.vg}/${x.vt}</b>`:''}${x.kg||x.nokg?`<br>${kgLine(x.kgg,x.kg,x.nokg)}`:''}</span><span class="bar" style="display:block"><i style="width:${p}%"></i></span></span></button>`}).join('')}
   ${ncTable()}
@@ -11187,7 +11300,7 @@ function exportSlip(s){return saveFile(slipFile(s),xlsxBlob(slipWB(s)))}
 
 let slipQ='';
 function renderSlips(){const qq=slipQ.toLowerCase().trim(),list=[...S.slips.values()].filter(s=>!qq||(s.cust+' '+s.id).toLowerCase().includes(qq)).sort((a,b)=>b.start-a.start);
-  V.innerHTML=`<h2>Phiếu xuất</h2><input type="search" id="sq" placeholder="Tìm phiếu theo tên khách…" value="${esc(slipQ)}"><div id="slist">${list.length?list.map(s=>`<div class="card"><div class="row"><b class="grow">${esc(s.id)}</b><span class="mute">${s.end?fmt(s.end):'<b style="color:var(--acc)">Đang mở</b>'}</span></div><div>${esc(CL(s.cust))}</div><div class="mute">${s.items.length} thùng${(()=>{const k=slipKg(s).kg;return k?` · ${kgF(k)} kg`:''})()}${exN(s)?` + ${exN(s)} dư so với file`:''}${s.errs.length?` · ${s.errs.length} lần quét lỗi`:''}${s.note?` · ${esc(s.note)}`:''}</div><div class="row" style="margin-top:8px">${s.end?`<button data-xslip="${esc(s.id)}">Tải Excel phiếu</button>`:`<button class="pri" data-goslip="${esc(s.cust)}">Tiếp tục quét</button><button class="danger" data-cancelslip="${esc(s.id)}">Hủy phiếu</button>`}</div></div>`).join(''):`<p class="mute">${qq?'Không có phiếu nào khớp.':'Chưa có phiếu nào.'}</p>`}</div>`;
+  V.innerHTML=`<h2>Phiếu xuất</h2><input type="search" id="sq" placeholder="Tìm phiếu theo tên khách…" value="${esc(slipQ)}"><div id="slist">${list.length?list.map(s=>`<div class="card"><div class="row"><b class="grow">${esc(s.id)}</b><span class="mute">${s.end?fmt(s.end):'<b style="color:var(--acc)">Đang mở</b>'}</span></div><div>${esc(CL(s.cust))}</div><div class="mute">${s.items.length} thùng${(()=>{const k=slipKg(s).kg;return k?` · ${kgF(k)} kg`:''})()}${exN(s)?` + ${exN(s)} dư so với file`:''}${s.errs.length?` · ${s.errs.length} lần quét lỗi`:''}${s.note?` · ${esc(s.note)}`:''}</div><div class="row" style="margin-top:8px">${s.end?`<button data-xslip="${esc(s.id)}">Tải Excel phiếu</button>`:`<button class="pri" data-goslip="${esc(s.cust)}">Tiếp tục quét</button><button class="danger" data-cancelslip="${esc(s.id)}">Hủy phiếu</button>`}</div>${handBtn({slip:s.id},'s:'+s.id)}</div>`).join(''):`<p class="mute">${qq?'Không có phiếu nào khớp.':'Chưa có phiếu nào.'}</p>`}</div>`;
   const q=$('#sq');q.oninput=()=>{slipQ=q.value;renderSlips();const n=$('#sq');n.focus();n.setSelectionRange(n.value.length,n.value.length)}}
 
 /* ---------- data tab ---------- */
@@ -11288,13 +11401,17 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(d.box){const b=S.boxes.get(d.box),slip=openSlipOf(cur);if(!b)return;
     if(!slip)return histDlg(b);
     if(b.slip===slip.id){showDlg(`<h3>Bỏ thùng khỏi phiếu?</h3><p>Kiện ${esc(b.pkg)} · ${esc(b.name)}<br><code>${esc(b.code||b.scan2||'')}</code></p><div class="acts"><button data-close>Không</button><button class="danger" data-unship="${esc(b.id)}">Bỏ khỏi phiếu</button></div>`);return}
-    if(b.st==='xuat'){showDlg(`<h3>Thùng đã xuất</h3><p>Phiếu ${esc(b.slip)} lúc ${esc(fmt(b.t))}.</p><div class="acts"><button data-close>Đóng</button></div>`);return}
-    showDlg(`<h3>Xuất bằng tay: kiện ${esc(b.pkg)}</h3><p>${esc(b.name)}<br><code>${esc(b.code||'(không mã)')}</code> · đơn ${esc(b.ref)}</p><label>Ghi chú (vì sao không quét được)<input type="text" id="mnote" placeholder="VD: tem rách, mất tem"></label>${b.virt?'<label>Mã trên thùng (nếu có)<input type="text" id="mcode" placeholder="VD: 26111603266-1"></label>':''}<div class="acts"><button data-close>Hủy</button><button class="pri" data-manual="${esc(b.id)}">Xuất thùng này</button></div>`);return}
+    if(b.st==='xuat'){showDlg(`<h3>Thùng đã xuất</h3><p>Phiếu ${esc(b.slip)} lúc ${esc(fmt(b.t))}.</p><div class="acts">${isS(b)?`<button data-hfix="s|${esc(b.id)}">Nhập tay nhầm, đổi kiện</button>`:''}<button data-close>Đóng</button></div>`);return}
+    showDlg(`<h3>Xuất bằng tay: so với tem</h3>${cmpCard(b)}<label>Ghi chú (vì sao không quét được)<input type="text" id="mnote" placeholder="VD: tem rách, mất tem"></label>${b.virt?'<label>Mã trên thùng (nếu có)<input type="text" id="mcode" placeholder="VD: 26111603266-1"></label>':''}<div class="acts"><button data-close>Hủy</button><button class="pri" data-manual="${esc(b.id)}">Xuất thùng này</button></div>`);return}
   if(d.manual){const b=S.boxes.get(d.manual),slip=openSlipOf(cur);const note=($('#mnote').value||'').trim()||'Nhập tay';const mc=$('#mcode');if(mc&&mc.value.trim())b.scan2=mc.value.trim().toUpperCase();closeDlg();doShip(b,slip,'tay',note);feedback('ok',`ĐÃ GHI TAY: kiện ${b.pkg}`,note,{h:'ĐÃ GHI TAY',m:'Kiện '+b.pkg,line:`✓ Ghi tay · kiện ${b.pkg}`});beep(true);return}
   if(d.exdel){const[id,t]=d.exdel.split('|'),s=S.slips.get(id),x=exOf(s).find(y=>String(y.t)===t);if(!x)return;showDlg(`<h3>Kiện dư trong phiếu</h3><p>${esc(exTxt(x))}${x.note?'<br>'+esc(x.note):''}</p><label>Tổng kg (${x.qty||1} kiện)<input type="number" id="exk2" inputmode="decimal" min="0" step="0.1" value="${x.kg?esc(x.kg):''}" placeholder="Chưa có kg"></label><div class="acts"><button class="danger" data-exdel2="${esc(d.exdel)}">Bỏ khỏi phiếu</button><button data-close>Đóng</button><button class="pri" data-exkg="${esc(d.exdel)}">Lưu kg</button></div>`);return}
   if(d.exkg){const[id,t]=d.exkg.split('|'),s=S.slips.get(id),x=exOf(s).find(y=>String(y.t)===t);if(x){const kg=Math.max(0,parseFloat(String($('#exk2').value).replace(',','.'))||0);x.kg=Math.round(kg*100)/100;saveSlip(s)}closeDlg();toast('Đã lưu kg kiện dư');rerender();updEndbar();return}
   if(d.exdel2){const[id,t]=d.exdel2.split('|'),s=S.slips.get(id);if(s){s.extra=exOf(s).filter(y=>String(y.t)!==t);saveSlip(s)}closeDlg();feedback('warn','Đã bỏ kiện dư khỏi phiếu',null,false);rerender();return}
   if(d.ungo){const b=S.boxes.get(d.ungo),slip=openSlipOf(cur);hideBig();if(!b||!slip||b.slip!==slip.id){toast('Kiện này không còn trong phiếu');return}const c=b.scan2||'';unship(b);slip.errs.push({t:Date.now(),raw:c,msg:`Gỡ khỏi phiếu: kiện không mã ${c} (tem khách khác), không tính`});saveSlip(slip);lastId=null;feedback('bad','Đã gỡ kiện vừa đếm',`Mã ${c} không tính vào phiếu, ghi vào lỗi.`,{h:'ĐÃ GỠ',m:'Không tính kiện này',line:`Đã gỡ · ${short(c)} không tính`,ms:1500});say('Đã gỡ');rerender();updEndbar();return}
+  if(d.hand)return handDlg(d.hand);
+  if(d.hfix||d.hdel||d.hok){const v=d.hfix||d.hdel||d.hok,k=v[0],b=S.boxes.get(v.slice(2));if(!b)return;const inList=!!t.closest('.hrow');if(!inList)handSc=null;
+    if(d.hok){b[k==='r'?'hokR':'hokS']=true;await saveBox(b);handDlg(handSc);rerender();if(tab==='slips')renderSlips();return}
+    return d.hfix?fixDlg(b,k,'hand'):delAsk(b,k)}
   if(d.unship){unship(S.boxes.get(d.unship));closeDlg();lastId=null;feedback('warn','Đã bỏ thùng khỏi phiếu',null,false);rerender();return}
   if(d.zedit)return zEditDlg(d.zedit);
   if(d.setop){e.preventDefault();return setOpDlg(d.setop)}
@@ -11340,6 +11457,13 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(d.docancel){const s=S.slips.get(d.docancel);[...S.boxes.values()].filter(b=>b.slip===s.id).forEach(unship);S.slips.delete(s.id);if(storageOK){const tx=idb.transaction('slips','readwrite');tx.objectStore('slips').delete(s.id)}dirty();closeDlg();render();toast('Đã hủy phiếu');return}
   if(d.recv){const ch=[...S.boxes.values()].filter(b=>b.cont===d.recv&&b.st==='chua');ch.forEach(b=>b.st='nhan');await put('boxes',ch);dirty();render();toast(`Đã đánh dấu ${ch.length} thùng đã nhận`);return}
   switch(d.act){
+    case'cfok':{const f=cfOk;cfOk=null;if(f)await f();break}
+    case'cfno':{const f=cfNo;cfNo=null;if(f)f();break}
+    case'askok':askOk();break;
+    case'askbad':{const b=S.boxes.get(askSt.id);handSc=null;if(b)fixDlg(b,askSt.k,'ask');break}
+    case'fixnone':{const b=S.boxes.get(fixSt.id);if(b)await doFix(b,fixSt.k,null,'ask');break}
+    case'fixback':{const b=S.boxes.get(fixSt.id);if(fixSt.from==='ask'&&b)askDlg(b,askSt.k,askSt.slip&&S.slips.get(askSt.slip),askSt.raw);else if(handSc)handDlg(handSc);else closeDlg();break}
+    case'fixdone':if(handSc)handDlg(handSc);else closeDlg();break;
     case'back':stopCam();cur=null;render();break;
     case'renum':{const m=Object.assign({},S.kv.zmap);rCusts().map(x=>x.c).sort((a,b)=>a.localeCompare(b,'vi')).forEach((c,i)=>{m[c]=Object.assign({},m[c],{n:i+1,color:PAL[i%PAL.length]})});kvSet('zmap',m);dirty();render();toast('Đã đánh số lại. Nhớ dán số khu mới.');break}
     case'runk':closeDlg();addRunk(pendingCode,'');if(qMode){nextWait('');break}feedback('bad big','Đã để riêng: mã lạ',pendingCode+' · kiểm tra sau.');rerender();break;
@@ -11387,7 +11511,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     case'master':saveFile(`TongHop_KiemHang_${stamp()}.xlsx`,xlsxBlob(masterWB()));break;
     case'wipe':showDlg('<h3>Xóa toàn bộ dữ liệu?</h3><p>Mọi container, trạng thái thùng và phiếu xuất trên máy này sẽ bị xóa, không lấy lại được (trừ khi có file sao lưu).</p><div class="acts"><button data-close>Không</button><button class="danger" data-act="wipe2">Xóa hết</button></div>');break;
     case'scanreset':{const nb=[...S.boxes.values()].filter(b=>b.st!=='chua'||b.scan2||b.zone||(b.dups&&b.dups.length)).length;showDlg(`<h3>Xóa dữ liệu quét?</h3><p>${nb} kiện sẽ về "chưa nhận", xóa ${S.slips.size} phiếu xuất, ${(S.kv.runk||[]).length} mã lạ/kiện chờ chọn đơn. File đã nạp, số khu, màu vẫn giữ.</p><p class="mute">Không lấy lại được, trừ khi có file sao lưu. Nên bấm "Sao lưu" trước.</p><div class="acts"><button data-close>Hủy</button><button class="danger" data-act="scanreset2">Xóa dữ liệu quét</button></div>`);break}
-    case'scanreset2':{const ch=[];for(const b of S.boxes.values()){Object.assign(b,{st:'chua',rt:0,rhow:'',auto:0,dups:[],zone:'',zt:0,zhow:'',prev:'',slip:'',t:0,how:'',note:''});if(b.virt)b.scan2='';ch.push(b)}
+    case'scanreset2':{const ch=[];for(const b of S.boxes.values()){Object.assign(b,{st:'chua',rt:0,rhow:'',auto:0,dups:[],zone:'',zt:0,zhow:'',prev:'',slip:'',t:0,how:'',note:''});delete b.hokR;delete b.hokS;if(b.virt)b.scan2='';ch.push(b)}
       await put('boxes',ch);if(storageOK)await new Promise(r=>{const tx=idb.transaction('slips','readwrite');tx.objectStore('slips').clear();tx.oncomplete=r});S.slips.clear();
       kvSet('runk',[]);kvSet('zunk',{});kvSet('lastAssign',null);closeDlg();qMode=false;pendingCode='';cur=null;fbHTML='';fbCls='';fbSt=null;dirty();render();toast('Đã xóa dữ liệu quét');break}
     case'wipe2':await clearAll();S.boxes.clear();S.orders.clear();S.slips.clear();S.kv={};closeDlg();cur=null;render();toast('Đã xóa');break}
