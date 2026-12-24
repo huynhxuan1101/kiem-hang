@@ -130,10 +130,11 @@ nav.tabs .dot{position:absolute;top:6px;right:10%;margin:0}
 .endbar{position:fixed;left:0;right:0;bottom:60px;z-index:29;padding:8px 14px;background:linear-gradient(transparent,var(--bg) 30%);display:flex;gap:8px;justify-content:center}
 .endbar[hidden]{display:none}
 .endbar button{flex:1;max-width:440px;min-height:52px;font-size:17px}
+.nocode{position:absolute;left:8px;right:8px;bottom:8px;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:10px;background:rgba(0,0,0,.78);color:#fff;font-size:15px;line-height:1.25}.nocode[hidden]{display:none}.nocode span{flex:1}.nocode button{flex:none;min-height:40px;padding:0 14px;font-weight:700;background:#fff;color:#111}
 .fb1{margin-top:6px;border-radius:10px;padding:0 12px;height:44px;display:flex;align-items:center;font-weight:700;font-size:16px;background:var(--card);border:1px solid var(--line);overflow:hidden}
 .fb1 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
 .fb1 .fbx{flex:none;margin-left:8px;min-height:34px;padding:0 12px;font-size:15px;font-weight:700;border-radius:8px;background:#fff;color:#b00020;border:1px solid #b00020}
-.fb1.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.fb1.bad{background:var(--bad);color:#fff;border-color:var(--bad)}.fb1.extra{background:#f07800;color:#fff;border-color:#f07800}.fb1.warn{background:var(--warn);color:#111;border-color:var(--warn)}
+.fb1.old{color:var(--mute);font-weight:400}.fb1.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.fb1.bad{background:var(--bad);color:#fff;border-color:var(--bad)}.fb1.extra{background:#f07800;color:#fff;border-color:#f07800}.fb1.warn{background:var(--warn);color:#111;border-color:var(--warn)}
 .sline{margin-top:6px;font-size:16px;line-height:1.3}
 .sline .h{font-size:26px;font-weight:800;color:var(--ok)}
 .sline small{display:block;font-size:12.5px;color:var(--mute)}
@@ -10604,7 +10605,7 @@ const cl=c=>{const x=(S.kv.conts||{})[c];return(x&&(x.lbl||lblOf(x.file)))||c};
 /* ================= UI state ================= */
 let tab='ship',zcur=null,zsum=false,cur=null,filter='all',lastId=null,custQ='';
 const V=$('#view');
-document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{stopCam();bigPend=null;hideBig();tab=b.dataset.tab;fbHTML='';fbCls='';fbSt=null;if(tab!=='ship')cur=null;rcust=null;if(tab!=='zone'){zcur=null;zsum=false}render();scrollTo(0,0)});
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{stopCam();bigPend=null;hideBig();recent.clear();tab=b.dataset.tab;fbHTML='';fbCls='';fbSt=null;if(tab!=='ship')cur=null;rcust=null;if(tab!=='zone'){zcur=null;zsum=false}render();scrollTo(0,0)});
 function setTabs(){document.querySelectorAll('nav.tabs button').forEach(b=>{b.setAttribute('aria-current',b.dataset.tab===(tab==='zone'?'recv':tab));if(b.dataset.tab==='data'){const d=b.querySelector('.dot');if(d)d.remove();if(REV.length)b.insertAdjacentHTML('beforeend',`<span class="dot">${REV.length}</span>`)}})}
 
 function backupBanner(){const d=S.kv.dirty,el=$('#bk');el.innerHTML='';return;/* Huynh 15/12: tự sao lưu khi cần, không hiện nhắc */
@@ -10637,7 +10638,7 @@ function renderHome(){
 
 /* ---------- customer / scanning ---------- */
 function scanHTML(){return`<div class="scan" id="scanBox">
-    <div class="cam" id="cam"><video id="vid" playsinline muted></video><div class="aim"></div></div>
+    <div class="cam" id="cam"><video id="vid" playsinline muted></video><div class="aim"></div><div class="nocode" id="nocode" hidden><span>Chưa đọc được mã, tem rách thì gõ số cuối</span><button data-act="typecode">Gõ số</button></div></div>
     <div class="fb" id="fb">${fbHTML}</div>
     <div class="ctl"><button id="bCam"></button><button id="bTorch"></button><label class="btn" id="lPhoto">Chụp ảnh mã<input type="file" accept="image/*" capture="environment" id="photo"></label><label class="btn">Chọn ảnh có sẵn<input type="file" accept="image/*" multiple id="pick"></label></div>
     <div class="typer"><input type="text" id="typ" placeholder="Gõ số cuối mã, hoặc dùng máy quét cầm tay" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><div class="sug" id="sug" hidden></div></div>
@@ -10645,7 +10646,7 @@ function scanHTML(){return`<div class="scan" id="scanBox">
 /* Xuất hàng: màn hình quét gọn cho điện thoại (17/12) */
 let camBad=false;
 function shipScanHTML(){return`<div class="scan" id="scanBox">
-    <div class="cam" id="cam"><video id="vid" playsinline muted></video><div class="aim"></div></div>
+    <div class="cam" id="cam"><video id="vid" playsinline muted></video><div class="aim"></div><div class="nocode" id="nocode" hidden><span>Chưa đọc được mã, tem rách thì gõ số cuối</span><button data-act="typecode">Gõ số</button></div></div>
     <div class="fb1 ${fbCls.split(' ')[0]}" id="fb"><span>${fbHTML}</span>${fbAct}</div>
     <div class="sline" id="sline">${slineHTML()}</div>
     <div class="ctl3">${camBad?`<label class="btn pri" style="grid-column:span 2">Chụp ảnh mã<input type="file" accept="image/*" capture="environment" id="photo"></label>`:'<button id="bCam"></button><button id="bTorch"></button>'}<button data-act="more">Thêm…</button></div>
@@ -10709,8 +10710,13 @@ function custDyn(){
   ${oth.length?`<p class="mute" style="margin:14px 0 0;font-size:13px">Cont khác (không thuộc phiếu này): ${contStat(oth).map(x=>`${esc(cl(x.c))} còn ${x.n-x.out}/${x.n}`).join(' · ')}</p>`:''}`}
 
 let fbSt=null,fbAct='';let fbHTML='Sẵn sàng. Bật camera, chụp ảnh mã hoặc gõ mã.',fbCls='';
+/* Xuất hàng: 4s sau khi tem rời khung, dòng kết quả mờ đi, ghi "Kiện trước" để không tưởng là của tem đang ngắm */
+let fbT=0,fbAge=null,fbKey='';
+function armFb(){clearTimeout(fbT);if(fbAge)fbT=setTimeout(ageFb,4000)}
+function ageFb(){const{html,pre}=fbAge;fbAge=null;if(tab!=='ship'||fbHTML!==html)return;fbCls='old';fbHTML=(pre?'Kiện trước: ':'')+html;const f=$('#fb');if(f){f.className='fb1 old';f.innerHTML=`<span>${fbHTML}</span>${fbAct}`}}
 function feedback(cls,msg,sub,big){if(tab==='ship'){const k=(cls||'').split(' ').filter(x=>x!=='big')[0]||'';
     const show=()=>{fbCls=k;fbSt=null;fbHTML=esc(big&&big.line||msg);fbAct=big&&big.act||'';const f=$('#fb');if(f){f.className='fb1 '+k;f.innerHTML=`<span>${fbHTML}</span>${fbAct}`}
+      fbAge=k&&big!==false&&!(big&&big.h==='ĐỦ HÀNG')?{html:fbHTML,pre:!!(big&&big.line&&big.h!=='KHÔNG ĐỌC ĐƯỢC MÃ')}:null;armFb();
       if(k&&big!==false)bigRes(k,big&&big.h||msg,big&&big.m||'',sub||'',big&&big.ms,big&&big.acts)};
     /* đang hiện SAI KHÁCH (đỏ): kết quả kế tiếp vẫn được tính ngay, chỉ hiện sau khi màn đỏ hết giờ để không bị đè */
     if(redUntil>Date.now()&&k!=='bad'){bigPend=show;return}show();return}
@@ -10827,7 +10833,9 @@ function resolve(raw){const idx=codeIdx();const s=norm(raw).toUpperCase();
   for(const c of cands)if(c&&idx.has(c))return{box:idx.get(c),code:c};
   for(const [k,b] of idx)if(k.length>=10&&s.includes(k))return{box:b,code:k};
   const lone=(s.match(/\d{6,}-\d+/)||[])[0];return{code:lone||s}}
-const recent=new Map();
+/* chống báo trùng giả (24/12): tem còn trong khung camera thì mỗi lần đọc lại gia hạn, chỉ tính là quét lại khi tem đã rời khung ≥ REGAP */
+const REGAP=3000,recent=new Map();
+function inView(key,how){const now=Date.now(),last=recent.get(key);recent.set(key,now);const v=how==='quet'&&last!==undefined&&now-last<REGAP;if(!v)fbKey=key;else if(key===fbKey)armFb();return v}
 /* mã không phải tem kiện: mã vạch sản phẩm (EAN/UPC) hoặc QR dạng link */
 const notBox=raw=>{const t=norm(raw);if(/^https?:|:\/\/|^www\./i.test(t))return'mã QR dạng link';const d=t.replace(/\s/g,'');if(/^(\d{8}|\d{12,14})$/.test(d))return'mã vạch sản phẩm';return''};
 const boxLike=c=>/^P[0-9A-Z]{17}$/.test(c)||/^\d{6,}-\d+$/.test(c);
@@ -10837,8 +10845,8 @@ function handleScan(raw,how){
   if(tab==='zone')return zoneScan(raw,how);
   if(tab==='recv')return recvScan(raw,how);
   const slip=openSlipOf(cur);if(!slip)return;
-  const r=resolve(raw),key=r.code,now=Date.now();
-  if((how==='quet')&&recent.has(key)&&now-recent.get(key)<2500)return;recent.set(key,now);
+  const r=resolve(raw),key=r.code;
+  if(inView(key,how))return;
   if(r.box)return pickBox(r.box,how,raw);
   {const nb=notBox(raw);if(nb)return notBoxFb(raw,nb,slip)}
   const code=r.code;
@@ -10868,7 +10876,7 @@ function maybeSame(r,b){if(tab==='ship'){feedback('warn','Có thể cùng khách
 /* quét lại kiện đã xuất ở phiếu trước: không cộng, ghi lỗi phiếu, báo rõ ĐÃ XUẤT RỒI */
 function shipped(slip,raw,msg,sid){slip.errs.push({t:Date.now(),raw:String(raw).slice(0,120),msg});saveSlip(slip);feedback('bad',msg,`Đã tính ở phiếu ${sid}, không cộng vào phiếu này, không cần thêm tay.`,{h:'ĐÃ XUẤT RỒI',m:'Phiếu '+sid,line:`✗ Đã xuất ở phiếu ${sid} · không cần thêm tay`,ms:3000});beep(false);rerender()}
 function err(slip,raw,msg){slip.errs.push({t:Date.now(),raw:String(raw).slice(0,120),msg});saveSlip(slip);feedback('bad','SAI: '+msg,msg+'. Không tính vào phiếu.',{h:'KHÔNG TÍNH',m:'',line:'✗ '+msg,ms:3000});beep(false);rerender()}
-function pickBox(b,how,raw){if(tab==='zone')return zoneBox(b,how,raw);if(tab==='recv')return b&&b.virt&&!b.scan2&&how==='go'?ncAdd(b.ref,'nt'):recvBox(b,how);const slip=openSlipOf(cur);if(!slip||!b)return;
+function pickBox(b,how,raw){if(b&&how==='go'&&(b.code||b.scan2))recent.set(b.code||b.scan2,Date.now());if(tab==='zone')return zoneBox(b,how,raw);if(tab==='recv')return b&&b.virt&&!b.scan2&&how==='go'?ncAdd(b.ref,'nt'):recvBox(b,how);const slip=openSlipOf(cur);if(!slip||!b)return;
   if(b.cust!==cur){const r=revBetween(b.cust,cur);if(r)return maybeSame(r,b);return wrongCust(slip,raw||b.code,b.cust,`đơn ${b.ref} · kiện ${b.pkg}`)}
   if(b.st==='xuat'&&b.slip===slip.id){feedback('warn',`Quét trùng, kiện này đã tính rồi: kiện ${b.pkg} · ${short(b.code||b.scan2)}`,`Kiện này đã tính trong phiếu, không cộng thêm, không cần thêm tay. Lần trùng thứ ${dupN(b)+1}.`,{h:'QUÉT TRÙNG',m:'Đã tính rồi · không cộng thêm',line:`Quét trùng · ${b.virt?'kiện không mã':'kiện '+b.pkg} đã tính rồi, không cộng thêm`});addDup(b,'Xuất '+slip.id);beep('dup');rerender();return}
   if(b.st==='xuat')return shipped(slip,raw||b.code,`Thùng đã xuất trước đó ở phiếu ${b.slip} (${fmt(b.t)})`,b.slip);
@@ -10887,13 +10895,18 @@ async function startCam(){
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}catch(e){camFail(e);return}
   track=stream.getVideoTracks()[0];let caps={};try{caps=track.getCapabilities?track.getCapabilities():{}}catch(e){}
   torchOK=!!caps.torch;torchOn=false;camOn=true;try{if(caps.focusMode&&caps.focusMode.includes('continuous'))await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
-  await getDetector();updCamUI();loop()}
+  await getDetector();updCamUI();readT=Date.now();pauseT=0;loop()}
 function attachVideo(){const v=$('#vid');if(v&&stream&&v.srcObject!==stream){v.srcObject=stream;v.play().catch(()=>{})}}
 function camFail(e){camOn=false;if(tab==='ship'){camBad=true;feedback('warn','Không mở được camera · bấm Chụp ảnh mã','',false);renderCust();return}feedback('warn','Không mở được camera trực tiếp ở trang này.','Dùng nút "Chụp ảnh mã" (mở camera điện thoại, chụp là đọc), gõ số cuối mã, hoặc máy quét cầm tay.');const p=$('#lPhoto');if(p)p.classList.add('pri')}
-function stopCam(re){clearTimeout(loopT);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;camOn=false;torchOn=false;if(re)updCamUI()}
+function stopCam(re){clearTimeout(loopT);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;camOn=false;torchOn=false;{const n=$('#nocode');if(n)n.hidden=true}if(re)updCamUI()}
 async function toggleTorch(){if(!track)return;try{torchOn=!torchOn;await track.applyConstraints({advanced:[{torch:torchOn}]});$('#bTorch').textContent=torchOn?'Tắt đèn':'Đèn flash'}catch(e){torchOn=false;toast('Máy này không bật được đèn từ trình duyệt')}}
-async function loop(){if(!camOn)return;if(dlg.open){loopT=setTimeout(loop,300);return}const v=$('#vid');
-  try{if(v&&v.readyState>=2){const vals=await decodeSource(v,v.videoWidth,v.videoHeight,720);lastSrc={src:v,w:v.videoWidth,h:v.videoHeight};if(!dlg.open)vals.forEach(x=>handleScan(x,'quet'))}}catch(e){}
+/* camera bật mà 5s không đọc được mã nào → nhắc gõ số (không kêu, không ghi lỗi) */
+const NOCODE=5000;let readT=0,pauseT=0;
+function noCode(){const n=$('#nocode');if(n)n.hidden=Date.now()-readT<NOCODE}
+/* mở hộp thoại thì camera ngừng đọc: khoảng đó không tính là tem đã rời khung */
+function camResume(){if(!pauseT)return;const now=Date.now(),d=now-pauseT;pauseT=0;readT=now;for(const[k,t]of recent)recent.set(k,Math.min(now,t+d))}
+async function loop(){if(!camOn)return;if(dlg.open){if(!pauseT)pauseT=Date.now();loopT=setTimeout(loop,300);return}camResume();const v=$('#vid');
+  try{if(v&&v.readyState>=2){const vals=await decodeSource(v,v.videoWidth,v.videoHeight,720);lastSrc={src:v,w:v.videoWidth,h:v.videoHeight};if(vals.length)readT=Date.now();noCode();if(!dlg.open)vals.forEach(x=>handleScan(x,'quet'))}}catch(e){}
   loopT=setTimeout(loop,180)}
 let lastSrc=null;
 function mkThumb(){try{if(!lastSrc)return'';const{src,w,h}=lastSrc,k=Math.min(1,720/w),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.6)}catch(e){return''}}
@@ -10927,8 +10940,8 @@ const sayName=c=>{const z=zinfo(c);return zOn()?`Khu ${z.n}, ${z.nm}`:z.nm};
 function showZone(c,sub,cls,head,dupHead){const z=zinfo(c),f=$('#fb'),on=zOn();fbCls=on?'zone':'zone noz';fbSt=on?{bg:z.color,c:txtOn(z.color)}:{bg:'#111',c:'#fff'};fbHTML=`${dupHead?`<span class="dupbig">QUÉT TRÙNG</span>`:''}${head?`<span style="background:#e0262b;color:#fff;border-radius:8px;padding:6px 10px;font-size:22px;font-weight:700;align-self:center">${esc(head)}</span>`:''}${on?`<span class="k">KHU ${esc(z.n)}</span>`:''}<span class="nm">${esc(z.nm)}</span><small>${esc(sub||'')}</small>`;
   if(f){f.className='fb zone'+(on?'':' noz')+(cls?' '+cls:'');f.innerHTML=fbHTML;f.style.background=fbSt.bg;f.style.color=fbSt.c;f.classList.remove('flash');void f.offsetWidth;f.classList.add('flash')}}
 let pendingCode='';
-function recvScan(raw,how){const r=resolve(raw),key=r.code,now=Date.now();
-  if(how==='quet'&&recent.has(key)&&now-recent.get(key)<2500)return;recent.set(key,now);
+function recvScan(raw,how){const r=resolve(raw),key=r.code;
+  if(inView(key,how))return;
   if(r.box)return recvBox(r.box,how);
   {const nb=notBox(raw);if(nb)return notBoxFb(raw,nb)}
   const code=r.code,sU=norm(raw).toUpperCase(),refHit=[...S.orders.keys()].find(k=>k.length>=10&&sU.includes(k));
@@ -11069,8 +11082,8 @@ function addUnk(z,raw){const u=Object.assign({},S.kv.zunk);const l=(u[z]||[]).sl
 function zbadX(){}
 function zbad(msg,sub){feedback('bad big',msg,sub);beep(false)}
 function zoneScan(raw,how){const z=zcur;if(!z)return;
-  const r=resolve(raw),key=r.code,now=Date.now();
-  if(how==='quet'&&recent.has(key)&&now-recent.get(key)<2500)return;recent.set(key,now);
+  const r=resolve(raw),key=r.code;
+  if(inView(key,how))return;
   if(r.box)return zoneBox(r.box,how,raw);
   {const nb=notBox(raw);if(nb)return notBoxFb(raw,nb)}
   const code=r.code,sU=norm(raw).toUpperCase();
@@ -11350,6 +11363,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     case'finish':finishDlg();break;
     case'addex':addExDlg();break;
     case'more':moreDlg();break;
+    case'typecode':if(tab==='ship')moreDlg();{const i=$('#typ');if(i){i.scrollIntoView({block:'center'});i.focus()}}break;
     case'exsave':{const slip=openSlipOf(cur);if(!slip){closeDlg();break}const q=parseInt($('#exq').value);if(!(q>=1&&q<=999)){toast('Nhập số kiện dư (1 trở lên)');break}
       {const r=$('#exr').value,n=$('#exn').value.trim(),w=exWarn(r,n),k=q+'|'+r+'|'+n;if(w&&exConf!==k){exConf=k;const e=$('#exw');e.hidden=false;e.innerHTML=`<b>Kiểm tra lại:</b> ${esc(w)} Có chắc là kiện dư? Bấm "Ghi kiện dư" lần nữa để vẫn thêm.`;beep('dup');break}}
       const kg=Math.max(0,parseFloat(String($('#exk').value).replace(',','.'))||0);const rf=$('#exr').value||(h=>h.length===1?h[0]:'')(exRefs('',$('#exn').value.trim()));slip.extra=exOf(slip).concat({t:Date.now(),how:'tay',qty:q,raw:'',ref:rf,note:$('#exn').value.trim(),kg:Math.round(kg*100)/100});saveSlip(slip);closeDlg();const l=exNumbered(cur),me=l[l.length-1];
