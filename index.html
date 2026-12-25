@@ -28,7 +28,9 @@ label.btn input{position:absolute;opacity:0;width:1px;height:1px}
 input[type=text],input[type=search],input[type=number],select,textarea{width:100%;font-size:16px;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
 header{background:#111;color:#fff;padding:12px 16px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.01em;flex:1}
+header h1 small{font-size:12px;font-weight:400;letter-spacing:0;color:#a3a8b0;white-space:nowrap;margin-left:2px}
 header .pill{font-size:13px;background:#2a2c30;border-radius:99px;padding:3px 10px;color:#ddd}
+@media(max-width:392px){header{gap:6px}header h1 small{font-size:11px;margin-left:0}header .pill{font-size:12px;padding:3px 8px}}
 main{max-width:900px;margin:0 auto;padding:14px 14px 30px}
 h2{font-size:26px;line-height:1.1;margin:6px 0 10px;letter-spacing:-.01em}
 h3{font-size:17px;margin:18px 0 8px}
@@ -184,7 +186,7 @@ code{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
-<header><h1>Kiểm hàng</h1><span class="pill" id="hdrInfo">Đang mở…</span></header>
+<header><h1>Kiểm hàng <small>by HuynhXuan</small></h1><span class="pill" id="hdrInfo">Đang mở…</span></header>
 <div id="bk"></div>
 <main id="view"><p>Đang tải dữ liệu…</p></main>
 <div class="endbar" id="endbar" hidden></div>
@@ -10411,7 +10413,13 @@ async function driveBackup(data){
     toast('Đã lưu lên Drive',3000);
     showDlg(`<h3>Đã lưu lên Google Drive</h3><p><b>${esc(p)}</b></p>${n?`<p>Kèm ${n} file Excel (phiếu xuất, nhận cont).</p>`:''}${qe?`<p style="color:var(--bad)">Còn ${(S.kv.gq||[]).length} file chưa lên được: ${esc(qe)}</p>`:''}<div class="acts"><a class="btn" href="${gDayLink()}" target="_blank" rel="noopener">Mở thư mục trên Drive</a><button class="pri" data-close>Xong</button></div>`);return true}
   catch(e){$('#toast').style.display='none';showDlg(`<h3>Chưa lưu được lên Drive</h3><p style="color:var(--bad)">${esc(e.message||String(e))}</p><p class="mute">Có thể bấm "Tải file sao lưu về máy" để giữ tạm.</p><div class="acts"><button data-close>Đóng</button></div>`);return false}}
-function xlsxBlob(wb){return new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+/* dấu "by HuynhXuan": một dòng chữ nhỏ trên cùng sheet đầu của mọi file Excel. Chèn vào file đã ghi xong (đẩy các dòng, ô gộp xuống 1) nên không phụ thuộc cách dựng sheet; lỗi thì trả file gốc */
+const BY='by HuynhXuan';
+function signX(u8){try{const C=XLSX.CFB,z=C.read(new Uint8Array(u8),{type:'array'}),f=C.find(z,'/xl/worksheets/sheet1.xml'),dn=r=>r.replace(/([A-Z]+)(\d+)/g,(m,a,n)=>a+(+n+1));
+  const x=new TextDecoder().decode(new Uint8Array(f.content)).replace(/<row r="(\d+)"/g,(m,n)=>`<row r="${+n+1}"`).replace(/<c r="[A-Z]+\d+"/g,dn).replace(/<mergeCell ref="[^"]+"/g,dn).replace(/<dimension ref="[^"]+"/,m=>m.replace(/\d+(?="$)/,n=>+n+1)),
+    y=x.replace('<sheetData>',`<sheetData><row r="1" ht="14" customHeight="1"><c r="A1" t="inlineStr"><is><r><rPr><sz val="9"/><color rgb="FF808080"/><rFont val="Calibri"/></rPr><t>${BY}</t></r></is></c></row>`);
+  if(y===x)return u8;f.content=new TextEncoder().encode(y);return C.write(z,{type:'array',fileType:'zip',compression:true})}catch(e){console.error(e);return u8}}
+function xlsxBlob(wb){return new Blob([signX(XLSX.write(wb,{type:'array',bookType:'xlsx'}))],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
 function sheet(aoa,widths){const ws=XLSX.utils.aoa_to_sheet(aoa);if(widths)ws['!cols']=widths.map(w=>({wch:w}));return ws}
 
 /* ================= Excel import (Oppein) ================= */
@@ -11334,7 +11342,7 @@ function masterWB(){const wb=XLSX.utils.book_new(),allO=allB().sort((a,b)=>(a.cu
    if(rows.length)XLSX.utils.book_append_sheet(wb,sheet([['Khách','Số phiếu','Kiện số','Số kiện','Mã đơn','Mã quét','KL (kg)','Cách ghi nhận','Giờ','Ghi chú'],...rows],[34,16,12,8,26,24,9,12,17,30]),'Kiện dư so với file')}
   XLSX.utils.book_append_sheet(wb,sheet([['Khách','Mã thùng','Mã đơn','Kiện số','Tên hàng','Số lần trùng','Các lần quét trùng'],...[...S.boxes.values()].filter(b=>dupN(b)).sort((a,b)=>dupN(b)-dupN(a)).map(b=>[CL(b.cust),b.code||b.scan2||'',b.ref,b.pkg,b.name,dupN(b),b.dups.map(d=>fmt(d.t)+' ('+d.ctx+')').join('; ')])],[34,22,26,7,28,11,80]),'Quét trùng');return wb}
 function stamp(){const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`}
-async function backup(share){const data={app:'kiemhang',v:1,at:Date.now(),boxes:allB(),orders:[...S.orders.values()],slips:[...S.slips.values()],conts:S.kv.conts||{},zunk:S.kv.zunk||{},zmap:S.kv.zmap||{},runk:S.kv.runk||[],zconts:S.kv.zconts||[],cpair:S.kv.cpair||{},mop:S.kv.mop||{}};
+async function backup(share){const data={app:'kiemhang',by:BY,v:1,at:Date.now(),boxes:allB(),orders:[...S.orders.values()],slips:[...S.slips.values()],conts:S.kv.conts||{},zunk:S.kv.zunk||{},zmap:S.kv.zmap||{},runk:S.kv.runk||[],zconts:S.kv.zconts||[],cpair:S.kv.cpair||{},mop:S.kv.mop||{}};
   const name=`kiemhang_saoluu_${stamp()}.json`,blob=new Blob([JSON.stringify(data)],{type:'application/json'});let ok=false;
   if(share&&gcid()){if(await driveBackup(data)){kvSet('dirty',0);kvSet('lastBackup',Date.now());render()}return}
   if(share){const f=new File([blob],name,{type:'application/json'});
