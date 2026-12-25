@@ -46,7 +46,8 @@ nav.tabs button[aria-current=true]{color:var(--acc);font-weight:700;box-shadow:i
 .banner.amber{background:var(--warnbg);color:var(--ink)}
 .banner button{min-height:38px;padding:4px 12px}
 .cust{display:block;width:100%;text-align:left;padding:12px 14px;margin:8px 0}
-.cust b{display:block;font-size:17px}
+.cust>b{display:block;font-size:17px}
+.cdone{margin-top:18px}.cdone>summary{padding:14px 2px;min-height:52px;cursor:pointer;color:var(--mute)}.cdone>summary b{color:var(--ink)}
 .bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;background:var(--ok)}
 .stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
@@ -10673,11 +10674,15 @@ function renderHome(){
   const cs=customers().filter(c=>!custQ||c.name.toLowerCase().includes(custQ.toLowerCase()));
   cs.sort((a,b)=>(!!openSlipOf(b.name)-!!openSlipOf(a.name))||((a.out===a.tot)-(b.out===b.tot))||a.name.localeCompare(b.name,'vi'));
   const all=[...S.boxes.values()],out=all.filter(b=>b.st==='xuat').length,inn=all.filter(b=>b.st==='nhan').length;
+  const card=c=>{const op=openSlipOf(c.name),p=Math.round(c.out/c.tot*100);return`<button class="cust card" data-cust="${esc(c.name)}"><b>${esc(CL(c.name))}</b><span class="mute">${c.refs.size} đơn · đã xuất ${c.out}/${c.tot} thùng${c.kg?` · <span style="font-weight:700;color:var(--ink,inherit)">${kgF(c.kgo)}/${kgF(c.kg)} kg</span>${c.nokg?` <span style="font-size:12px">(${c.nokg} kiện chưa có kg)</span>`:''}`:''}${c.out===c.tot?' · <span style="color:var(--ok)">ĐỦ</span>':''}${(()=>{const n=[...S.slips.values()].filter(s=>s.cust===c.name).reduce((a,s)=>a+exN(s),0);return n?` · <span style="color:#e06a00">+${n} dư</span>`:''})()}${op?` · <span style="color:var(--acc)">đang mở ${esc(op.id)}</span>`:''}</span>${c.conts.size>1?`<span class="mute" style="display:block;font-size:12.5px">${contStat(boxesOf(c.name)).map(x=>`${esc(cl(x.c))} <b style="color:${x.out===x.n?'var(--ok)':'inherit'}">${x.out}/${x.n}</b>`).join(' · ')}</span>`:''}<div class="bar"><i style="width:${p}%"></i></div></button>`};
+  /* khách đã giao đủ gom xuống cuối; đang mở phiếu hoặc đang tìm thì vẫn hiện như thường. Nạp cont mới có hàng của khách → hết đủ → tự lên lại */
+  const isDone=c=>!custQ&&c.out===c.tot&&!openSlipOf(c.name),main=cs.filter(c=>!isDone(c)),done=cs.filter(isDone);
   V.innerHTML=`<h2>Xuất hàng theo khách</h2>
   <div class="stat"><div><b>${all.length}</b><span>Tổng thùng</span></div><div><b>${inn}</b><span>Trong kho</span></div><div><b>${out}</b><span>Đã xuất</span></div></div>
   <input type="search" id="cq" placeholder="Tìm khách…" value="${esc(custQ)}">
   <div style="position:relative;margin-top:8px"><input type="search" id="hq" placeholder="Tra lịch sử kiện: gõ đuôi mã đơn + số kiện, vd 2006w1 1"><div id="hsug" class="sug" hidden></div></div>
-  ${cs.map(c=>{const op=openSlipOf(c.name),p=Math.round(c.out/c.tot*100);return`<button class="cust card" data-cust="${esc(c.name)}"><b>${esc(CL(c.name))}</b><span class="mute">${c.refs.size} đơn · đã xuất ${c.out}/${c.tot} thùng${c.kg?` · <span style="font-weight:700;color:var(--ink,inherit)">${kgF(c.kgo)}/${kgF(c.kg)} kg</span>${c.nokg?` <span style="font-size:12px">(${c.nokg} kiện chưa có kg)</span>`:''}`:''}${c.out===c.tot?' · <span style="color:var(--ok)">ĐỦ</span>':''}${(()=>{const n=[...S.slips.values()].filter(s=>s.cust===c.name).reduce((a,s)=>a+exN(s),0);return n?` · <span style="color:#e06a00">+${n} dư</span>`:''})()}${op?` · <span style="color:var(--acc)">đang mở ${esc(op.id)}</span>`:''}</span>${c.conts.size>1?`<span class="mute" style="display:block;font-size:12.5px">${contStat(boxesOf(c.name)).map(x=>`${esc(cl(x.c))} <b style="color:${x.out===x.n?'var(--ok)':'inherit'}">${x.out}/${x.n}</b>`).join(' · ')}</span>`:''}<div class="bar"><i style="width:${p}%"></i></div></button>`}).join('')||'<p class="mute">Không tìm thấy khách.</p>'}`;
+  ${main.map(card).join('')||(cs.length?'<p class="mute" style="margin:14px 2px 0">Không còn khách nào chờ giao.</p>':'<p class="mute">Không tìm thấy khách.</p>')}
+  ${done.length?`<details class="cdone"${dkA('cdone')}><summary><b>Đã giao đủ (${done.length} khách)</b></summary>${done.map(card).join('')}</details>`:''}`;
   const q=$('#cq');q.oninput=()=>{custQ=q.value;renderHome();const n=$('#cq');n.focus();n.setSelectionRange(n.value.length,n.value.length)};
   const hq=$('#hq'),hs=$('#hsug');hq.oninput=()=>{const v=hq.value.trim();if(v.length<3){hs.hidden=true;return}const all=matchTyped(v),m=all.slice(0,20);hs.hidden=false;
     hs.innerHTML=m.length?m.map(b=>`<button data-hist="${esc(b.id)}"><span style="font-family:ui-monospace,Menlo,monospace;font-size:13px">${refHTML(b)}</span> · <b>kiện ${esc(b.pkg)}</b><br><span class="mute" style="font-size:13px">${esc(CL(b.cust))} · ${esc(cl(b.cont))} · ${esc(stT(b))}</span></button>`).join('')+(all.length>20?`<div class="mute" style="padding:6px 10px">${all.length} kiện khớp, gõ thêm để lọc</div>`:''):'<div class="mute" style="padding:6px 10px">Không có kiện nào khớp</div>'};
