@@ -11322,6 +11322,21 @@ function renderSlips(){const qq=slipQ.toLowerCase().trim(),list=[...S.slips.valu
   const q=$('#sq');q.oninput=()=>{slipQ=q.value;renderSlips();const n=$('#sq');n.focus();n.setSelectionRange(n.value.length,n.value.length)}}
 
 /* ---------- data tab ---------- */
+/* Excel tồn kho (25/12, Huynh): khách đã giao mà còn sót vài kiện thì không hiện. Xét riêng từng cont, để cont mới về vẫn hiện dù cont cũ đã giao xong */
+const INV_LEFT=5,INV_DONE=.8;
+function invSplit(){const g=new Map();
+  for(const b of allB()){const k=b.cont+'\n'+b.cust;let x=g.get(k);if(!x)g.set(k,x={c:b.cust,cont:b.cont,tot:0,out:0,l:[]});x.tot++;if(b.old||b.st==='xuat')x.out++;else if(b.st==='nhan')x.l.push(b)}
+  const show=[],hide=[];for(const x of g.values())if(x.l.length)(x.l.length<=INV_LEFT&&x.out>=x.tot*INV_DONE?hide:show).push(x);
+  return{show,hide}}
+function invWB(){const{show,hide}=invSplit(),wb=XLSX.utils.book_new(),m=new Map(),sum=l=>l.reduce((a,x)=>a+x.l.length,0),nref={};
+  allB().forEach(b=>{nref[b.ref]=(nref[b.ref]||0)+1});
+  for(const x of show){let r=m.get(x.c);if(!r)m.set(x.c,r={c:x.c,n:0,bc:{}});r.n+=x.l.length;r.bc[x.cont]=x.l.length}
+  const l=[...m.values()].sort((a,b)=>b.n-a.n),cc=[...new Set(show.map(x=>x.cont))].sort((a,b)=>cl(a).localeCompare(cl(b))),nm=c=>{const o=opsTxt(c),n=CL(c).split(' · ').slice(1).join(' · ');return o&&n.startsWith(o+' - ')?n.slice(o.length+3):n};
+  XLSX.utils.book_append_sheet(wb,sheet([['TỒN KHO · '+fmt(Date.now())],[],['STT','Mã OP','Khách',...cc.map(cl),'Tổng kiện'],...l.map((x,i)=>[i+1,opsTxt(x.c)||'chưa có OP',nm(x.c),...cc.map(c=>x.bc[c]||''),x.n]),['','','TỔNG',...cc.map(c=>sum(show.filter(x=>x.cont===c))),sum(show)],
+    ...(hide.length?[[],[`Không hiện: ${new Set(hide.map(x=>x.c)).size} khách đã giao, còn sót ${sum(hide)} kiện`]]:[])],[5,14,42,...cc.map(()=>10),11]),'Tồn kho');
+  const pos=new Map(l.map((x,i)=>[x.c,i])),det=show.flatMap(x=>x.l).sort((a,b)=>pos.get(a.cust)-pos.get(b.cust)||cl(a.cont).localeCompare(cl(b.cont))||String(a.ref).localeCompare(String(b.ref))||(parseInt(a.pkg)||0)-(parseInt(b.pkg)||0));
+  const ws=sheet([['Khách','Mã đơn','Kiện số','Tên hàng','Cont'],...det.map(b=>[CL(b.cust),b.ref,`${b.pkg}/${nref[b.ref]}`,b.name,cl(b.cont)])],[46,28,9,32,10]);ws['!autofilter']={ref:`A1:E${det.length+1}`};
+  XLSX.utils.book_append_sheet(wb,ws,'Chi tiết');return wb}
 function masterWB(){const wb=XLSX.utils.book_new(),allO=allB().sort((a,b)=>(a.cust.localeCompare(b.cust,'vi'))||(a.ref<b.ref?-1:a.ref>b.ref?1:(a.pkg-b.pkg)||0)),all=allO.filter(b=>!b.old);
   XLSX.utils.book_append_sheet(wb,sheet([['Container','Khách','Mã đơn (合同号)','Phòng / hạng mục','Loại','Kiện số','Tên hàng','Mã thùng','Trạng thái','Số phiếu','Thời gian xuất','Cách ghi nhận','Ghi chú','Số lần quét trùng'],...allO.map(b=>[clx(b.cont),CL(b.cust),b.ref,b.room,b.cat,b.pkg,b.name,b.code||(b.scan2?b.scan2+' (quét)':'(không mã)'),stT(b),b.slip||'',fmt(b.t),HOW[b.how]||'',b.note||'',dupN(b)||''])],[13,34,26,30,9,7,28,22,10,14,17,12,20]),'Trạng thái thùng');
   const cs=customers().sort((a,b)=>a.name.localeCompare(b.name,'vi'));
@@ -11369,7 +11384,7 @@ function renderData(){const conts=S.kv.conts||{};const all=allB(),cs=zConts();
 function invCard(){const m=new Map(),now=Date.now(),conts=S.kv.conts||{},tc={};for(const b of S.boxes.values())if(b.st==='nhan'){let x=m.get(b.cust);if(!x)m.set(b.cust,x={c:b.cust,n:0,t:Infinity,bc:{}});x.n++;x.bc[b.cont]=(x.bc[b.cont]||0)+1;tc[b.cont]=(tc[b.cont]||0)+1;const t=b.rt||(conts[b.cont]||{}).at||now;if(t<x.t)x.t=t}
   const l=[...m.values()].sort((a,b)=>b.n-a.n);if(!l.length)return'';
   const by=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`${esc(cl(c))}: ${n}`).join(' · ');
-  return`<details class="card"><summary><b>Tồn kho: ${l.reduce((a,x)=>a+x.n,0)} kiện</b> <span class="mute">(${by(tc)})</span></summary><p class="mute" style="margin:6px 0 2px">Mã OP - tên khách - số kiện (theo cont)</p>${l.map(x=>`<div class="inv"><span>${esc(opsTxt(x.c)||'—')} - ${esc(zinfo(x.c).nm)} - <b>${x.n} kiện</b>${Object.keys(x.bc).length>1||cl(Object.keys(x.bc)[0])?` <span class="mute">(${by(x.bc)})</span>`:''}</span></div>`).join('')}</details>`}
+  return`<details class="card"><summary><b>Tồn kho: ${l.reduce((a,x)=>a+x.n,0)} kiện</b> <span class="mute">(${by(tc)})</span></summary><p class="mute" style="margin:6px 0 2px">Mã OP - tên khách - số kiện (theo cont)</p>${l.map(x=>`<div class="inv"><span>${esc(opsTxt(x.c)||'—')} - ${esc(zinfo(x.c).nm)} - <b>${x.n} kiện</b>${Object.keys(x.bc).length>1||cl(Object.keys(x.bc)[0])?` <span class="mute">(${by(x.bc)})</span>`:''}</span></div>`).join('')}<button class="pri" data-act="invx" style="margin-top:10px">Tải Excel tồn kho</button></details>`}
 const gsel=new Set();
 function groupMembers(){const mem=new Map();for(const[raw,g]of GN){if(!mem.has(g))mem.set(g,[]);mem.get(g).push(raw)}return mem}
 function groupCard(){if(!S.boxes.size)return'';const merged=[...groupMembers()].filter(([g,l])=>l.length>1);
@@ -11589,6 +11604,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     case'dropSlip':{const s=openSlipOf(cur);S.slips.delete(s.id);if(storageOK){const tx=idb.transaction('slips','readwrite');tx.objectStore('slips').delete(s.id)}stopCam();closeDlg();render();break}
     case'backup':backup();break;
     case'backupShare':backup(true);break;
+    case'invx':saveFile(`TonKho_${stamp()}.xlsx`,xlsxBlob(invWB()));break;
     case'master':saveFile(`TongHop_KiemHang_${stamp()}.xlsx`,xlsxBlob(masterWB()));break;
     case'wipe':showDlg('<h3>Xóa toàn bộ dữ liệu?</h3><p>Mọi container, trạng thái thùng và phiếu xuất trên máy này sẽ bị xóa, không lấy lại được (trừ khi có file sao lưu).</p><div class="acts"><button data-close>Không</button><button class="danger" data-act="wipe2">Xóa hết</button></div>');break;
     case'scanreset':{const nb=[...S.boxes.values()].filter(b=>b.st!=='chua'||b.scan2||b.zone||(b.dups&&b.dups.length)).length;showDlg(`<h3>Xóa dữ liệu quét?</h3><p>${nb} kiện sẽ về "chưa nhận", xóa ${S.slips.size} phiếu xuất, ${(S.kv.runk||[]).length} mã lạ/kiện chờ chọn đơn. File đã nạp, số khu, màu${S.old.size?`, dấu "Đã giao trước đây" (${S.old.size} kiện)`:''} vẫn giữ.</p><p class="mute">Không lấy lại được, trừ khi có file sao lưu. Nên bấm "Sao lưu" trước.</p><div class="acts"><button data-close>Hủy</button><button class="danger" data-act="scanreset2">Xóa dữ liệu quét</button></div>`);break}
@@ -11609,7 +11625,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&camOn)stop
   let rb=[];try{await regroup();rb=await rebuildSlips()}catch(e){console.error(e)}
   if(gcid()&&!inClaude)gisLoad().catch(()=>{});
   render();rebuiltDlg(rb)})();
-window.__KH={parseWB,S,G:()=>({GN,REV,GK}),regroup,masterWB,recvWB,slipWB};
+window.__KH={parseWB,S,G:()=>({GN,REV,GK}),regroup,masterWB,invWB,invSplit,recvWB,slipWB};
 }
 </script>
 </body>
