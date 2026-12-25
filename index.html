@@ -39,7 +39,7 @@ h3{font-size:17px;margin:18px 0 8px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .row>.grow{flex:1}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);z-index:30;padding-bottom:env(safe-area-inset-bottom)}
-nav.tabs button{border:0;border-radius:0;background:none;min-height:60px;font-size:14px;color:var(--mute)}
+nav.tabs button{padding:8px 2px;white-space:nowrap;border:0;border-radius:0;background:none;min-height:60px;font-size:14px;color:var(--mute)}
 nav.tabs button[aria-current=true]{color:var(--acc);font-weight:700;box-shadow:inset 0 3px 0 var(--acc)}
 .banner{padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px}
 .banner.red{background:var(--bad);color:#fff}
@@ -48,6 +48,8 @@ nav.tabs button[aria-current=true]{color:var(--acc);font-weight:700;box-shadow:i
 .cust{display:block;width:100%;text-align:left;padding:12px 14px;margin:8px 0}
 .cust>b{display:block;font-size:17px}
 .cdone{margin-top:18px}.cdone>summary{padding:14px 2px;min-height:52px;cursor:pointer;color:var(--mute)}.cdone>summary b{color:var(--ink);font-size:23px;line-height:1.2;letter-spacing:-.01em}
+.sm{margin-top:16px}.sm summary{cursor:pointer}.sm summary .mute{display:block}.sm>summary{padding:8px 2px}.sm>summary>b{font-size:23px;line-height:1.2;letter-spacing:-.01em}
+.sd{margin:8px 0}.sd>summary{padding:11px 14px;min-height:52px;background:var(--card);border:1px solid var(--line);border-radius:12px}.sd>summary>b{font-size:19px}.sd[open]{margin-bottom:18px}.sd[open]>summary{border-color:var(--mute)}
 .bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;background:var(--ok)}
 .stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
@@ -11336,8 +11338,20 @@ const fnSafe=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,
 function exportSlip(s){return saveFile(slipFile(s),xlsxBlob(slipWB(s)))}
 
 let slipQ='';
-function renderSlips(){const qq=slipQ.toLowerCase().trim(),list=[...S.slips.values()].filter(s=>!qq||(s.cust+' '+s.id).toLowerCase().includes(qq)).sort((a,b)=>b.start-a.start);
-  V.innerHTML=`<h2>Phiếu xuất</h2><input type="search" id="sq" placeholder="Tìm phiếu theo tên khách…" value="${esc(slipQ)}"><div id="slist">${list.length?list.map(s=>`<div class="card"><div class="row"><b class="grow">${esc(s.id)}</b><span class="mute">${s.end?fmt(s.end):'<b style="color:var(--acc)">Đang mở</b>'}</span></div><div>${esc(CL(s.cust))}</div><div class="mute">${s.items.length} thùng${(()=>{const k=slipKg(s).kg;return k?` · ${kgF(k)} kg`:''})()}${exN(s)?` + ${exN(s)} dư so với file`:''}${s.errs.length?` · ${s.errs.length} lần quét lỗi`:''}${s.note?` · ${esc(s.note)}`:''}</div><div class="row" style="margin-top:8px">${s.end?`<button data-xslip="${esc(s.id)}">Tải Excel phiếu</button>`:`<button class="pri" data-goslip="${esc(s.cust)}">Tiếp tục quét</button><button class="danger" data-cancelslip="${esc(s.id)}">Hủy phiếu</button>`}</div>${handBtn({slip:s.id},'s:'+s.id)}</div>`).join(''):`<p class="mute">${qq?'Không có phiếu nào khớp.':'Chưa có phiếu nào.'}</p>`}</div>`;
+/* phiếu xuất gom theo tháng → ngày kết thúc phiếu (cùng ngày với thư mục Drive). Mở sẵn: tháng mới nhất, hôm nay. slO chỉ nhớ mục Huynh bấm khác mặc định */
+const slO=new Map(),slA=(k,def)=>` data-sg="${k}" data-def="${def?1:''}"${(slO.has(k)?slO.get(k):def)?' open':''}`;
+const slTxt=(n,ex,kg)=>`${n} thùng${kg?` · ${kgF(kg)} kg`:''}${ex?` + ${ex} dư so với file`:''}`;
+function slipCard(s,day){const w=day?fmt(s.end).slice(11):fmt(s.end);
+  return`<div class="card"><div class="row"><b class="grow">${esc(s.id)}</b><span class="mute">${s.end?w:'<b style="color:var(--acc)">Đang mở</b>'}</span></div><div>${esc(CL(s.cust))}</div><div class="mute">${slTxt(s.items.length,exN(s),slipKg(s).kg)}${s.errs.length?` · ${s.errs.length} lần quét lỗi`:''}${s.note?` · ${esc(s.note)}`:''}</div><div class="row" style="margin-top:8px">${s.end?`<button data-xslip="${esc(s.id)}">Tải Excel phiếu</button>`:`<button class="pri" data-goslip="${esc(s.cust)}">Tiếp tục quét</button><button class="danger" data-cancelslip="${esc(s.id)}">Hủy phiếu</button>`}</div>${handBtn({slip:s.id},'s:'+s.id)}</div>`}
+function slipGroups(list){const now=new Date(),td=dayKey(now),yd=dayKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1)),ms=new Map(),hw={};
+  for(const x of handList({all:1}))if(x.k==='s'&&x.w)hw[x.b.slip]=(hw[x.b.slip]||0)+1;
+  for(const s of list){const d=dayKey(s.end),m=d.slice(0,7);if(!ms.has(m))ms.set(m,new Map());const g=ms.get(m);if(!g.has(d))g.set(d,[]);g.get(d).push(s)}
+  const sub=l=>{const w=l.reduce((a,s)=>a+(hw[s.id]||0),0);return`<span class="mute">${l.length} phiếu · ${slTxt(l.reduce((a,s)=>a+s.items.length,0),l.reduce((a,s)=>a+exN(s),0),l.reduce((a,s)=>a+slipKg(s).kg,0))}${w?` · <b style="color:var(--bad)">${w} kiện cần xem</b>`:''}</span>`};
+  const name=d=>{const[y,m,x]=d.split('-');return(d===td?'Hôm nay':d===yd?'Hôm qua':['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'][new Date(+y,m-1,+x).getDay()])+`, ${x}/${m}`};
+  return[...ms].map(([m,g],i)=>`<details class="sm"${slA(m,!i)}><summary><b>Tháng ${m.slice(5)}/${m.slice(0,4)}</b>${sub([...g.values()].flat())}</summary>${[...g].map(([d,l])=>`<details class="sd"${slA(d,d===td)}><summary><b>${name(d)}</b>${sub(l)}</summary>${l.map(s=>slipCard(s,d)).join('')}</details>`).join('')}</details>`).join('')}
+/* phiếu đang mở luôn nằm trên cùng; đang tìm thì hiện phẳng để không sót phiếu trong ngày thu gọn */
+function renderSlips(){const qq=slipQ.toLowerCase().trim(),list=[...S.slips.values()].filter(s=>!qq||(s.cust+' '+s.id).toLowerCase().includes(qq)).sort((a,b)=>(b.end||b.start)-(a.end||a.start));
+  V.innerHTML=`<h2>Phiếu xuất</h2><input type="search" id="sq" placeholder="Tìm phiếu theo tên khách…" value="${esc(slipQ)}"><div id="slist">${!list.length?`<p class="mute">${qq?'Không có phiếu nào khớp.':'Chưa có phiếu nào.'}</p>`:qq?list.map(s=>slipCard(s)).join(''):list.filter(s=>!s.end).map(s=>slipCard(s)).join('')+slipGroups(list.filter(s=>s.end))}</div>`;
   const q=$('#sq');q.oninput=()=>{slipQ=q.value;renderSlips();const n=$('#sq');n.focus();n.setSelectionRange(n.value.length,n.value.length)}}
 
 /* ---------- data tab ---------- */
@@ -11527,7 +11541,7 @@ dlg.addEventListener('cancel',e=>{if(e.target===dlg&&od&&od.cust&&$('#odw')){e.p
 
 /* ---------- global events ---------- */
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.gsel!=null){t.checked?gsel.add(t.dataset.gsel):gsel.delete(t.dataset.gsel);return}if(t.name==='zcol'){$('#zc').value=t.value;return}if(t.matches('[data-import]')){const fs=[...t.files];t.value='';if(fs.length)importFiles(fs)}});
-document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[data-dk]')&&e.target.isConnected){const k=e.target.dataset.dk;e.target.open?dOpen.add(k):dOpen.delete(k)}if(e.target.matches&&e.target.matches('[data-ncdet]'))kvSet('ncOpen',e.target.open);if(e.target.matches&&e.target.matches('[data-cdet]')&&e.target.isConnected&&!!S.kv.contShut===e.target.open)kvSet('contShut',!e.target.open);if(e.target.matches&&e.target.matches('[data-gdet]'))kvSet('gOpen',e.target.open);if(e.target.matches&&e.target.matches('[data-exk]')){const k=e.target.dataset.exk;e.target.open?exOpen.add(k):exOpen.delete(k)}},true);
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[data-sg]')&&e.target.isConnected){const k=e.target.dataset.sg,o=e.target.open;o===!!e.target.dataset.def?slO.delete(k):slO.set(k,o)}if(e.target.matches&&e.target.matches('[data-dk]')&&e.target.isConnected){const k=e.target.dataset.dk;e.target.open?dOpen.add(k):dOpen.delete(k)}if(e.target.matches&&e.target.matches('[data-ncdet]'))kvSet('ncOpen',e.target.open);if(e.target.matches&&e.target.matches('[data-cdet]')&&e.target.isConnected&&!!S.kv.contShut===e.target.open)kvSet('contShut',!e.target.open);if(e.target.matches&&e.target.matches('[data-gdet]'))kvSet('gOpen',e.target.open);if(e.target.matches&&e.target.matches('[data-exk]')){const k=e.target.dataset.exk;e.target.open?exOpen.add(k):exOpen.delete(k)}},true);
 document.addEventListener('click',async e=>{const t=e.target.closest('button,[data-close],[data-unrecv],[data-vrecv]');if(!t)return;const d=t.dataset;
   if('close' in d)return closeDlg();
   if(d.cust){cur=d.cust;filter='all';fbHTML='Sẵn sàng quét';fbCls='';render();scrollTo(0,0);return}
