@@ -11356,15 +11356,15 @@ function invBlob(){const{show}=invSplit(),wb=XLSX.utils.book_new(),m=new Map(),s
   for(const x of show){let r=m.get(x.c);if(!r)m.set(x.c,r={c:x.c,n:0,kg:0,no:0,xs:[]});r.n+=x.l.length;r.xs.push(x);for(const b of x.l){const g=Number(b.gw)||0;r.kg+=g;if(!g)r.no++}}
   const l=[...m.values()].sort((a,b)=>b.n-a.n);l.forEach(r=>r.xs.sort((a,b)=>b.l.length-a.l.length));
   const ct=r=>r.xs.length<2?sc(r.xs[0].cont):r.xs.map(x=>`${sc(x.cont)}\u00a0(${x.l.length})`).join(', '),mg=(r,a,b)=>({s:{r,c:a},e:{r,c:b}});
-  const no=l.filter(x=>x.no),w1=sheet([['TỒN KHO '+fmt(Date.now())],['STT','Mã OP','Tên khách','Tổng kiện','Tổng kg','Cont'],...l.map((x,i)=>[i+1,opsTxt(x.c)||'chưa có',nm(x.c),x.n,Math.round(x.kg)||'',ct(x)]),[`TỔNG: ${l.length} khách`,'','',l.reduce((a,x)=>a+x.n,0),l.reduce((a,x)=>a+Math.round(x.kg),0),''],...(no.length?[[`Chưa có kg trong file cont: ${no.map(x=>`${nm(x.c)} ${x.no} kiện`).join(', ')}`]]:[])],[5,13,23,8,10,22]),end=l.length+3;
-  w1['!merges']=[mg(0,0,5),mg(end-1,0,2)];w1['!rows']=[{hpt:28},{hpt:36},...l.map(x=>hp(Math.max(lines(nm(x.c),22),lines(ct(x),23)))),{hpt:28}];XLSX.utils.book_append_sheet(wb,w1,'Tồn kho');
+  const no=l.filter(x=>x.no),w1=sheet([['TỒN KHO '+fmt(Date.now())],['STT','Mã OP','Tên khách','Tổng kiện','Tổng kg','Cont'],...l.map((x,i)=>[i+1,opsTxt(x.c)||'chưa có',nm(x.c),x.n,Math.round(x.kg)||'',ct(x)]),[`TỔNG: ${l.length} khách`,'','',l.reduce((a,x)=>a+x.n,0),l.reduce((a,x)=>a+Math.round(x.kg),0),''],...(no.length?[[],['Chưa có kg trong file cont:'],...no.map(x=>['',opsTxt(x.c)||'chưa có',nm(x.c),x.no+' kiện'])]:[])],[5,13,23,8,10,22]),end=l.length+3;
+  w1['!merges']=[mg(0,0,5),mg(end-1,0,2)];w1['!rows']=[{hpt:28},{hpt:36},...l.map(x=>hp(Math.max(lines(nm(x.c),22),lines(ct(x),23)))),{hpt:28},...(no.length?[{hpt:10},{hpt:22},...no.map(x=>hp(lines(nm(x.c),22)))]:[])];XLSX.utils.book_append_sheet(wb,w1,'Tồn kho');
   const a=[['Mã đơn','Số kiện','Cont','Phòng / hàng']],rows=[{hpt:26}],heads=new Set(),mgs=[];
   l.forEach((r,i)=>{heads.add(a.length+1);mgs.push(mg(a.length,0,3));a.push([`${i+1}. ${nm(r.c)} · ${opsTxt(r.c)||'chưa có OP'} · ${r.n} kiện`,'','','']);rows.push({hpt:26});
     for(const x of r.xs){const o=new Map();for(const b of x.l){if(!o.has(b.ref))o.set(b.ref,[]);o.get(b.ref).push(b)}
       for(const[ref,bs]of[...o].sort((p,q)=>String(p[0]).localeCompare(String(q[0])))){const t=roomTxt(ref,S.orders.get(ref)||{room:bs[0].room});
         a.push([ref,bs.length,sc(x.cont),t]);rows.push(hp(Math.max(lines(ref,25),lines(t,33))))}}});
   const w2=sheet(a,[26,8,8,32]);w2['!merges']=mgs;w2['!rows']=rows;XLSX.utils.book_append_sheet(wb,w2,'Chi tiết');
-  return styledBlob(wb,[(r,c)=>r===1?1:r===2?3:r===end?7:r>end?0:c==='D'||c==='E'?5:c==='C'?4:6,(r,c)=>r===1?3:heads.has(r)?8:c==='A'||c==='D'?4:6])}
+  return styledBlob(wb,[(r,c)=>r===1?1:r===2?3:r===end?7:r>end?(r<end+3||c==='A'?0:c==='C'?4:6):c==='D'||c==='E'?5:c==='C'?4:6,(r,c)=>r===1?3:heads.has(r)?8:c==='A'||c==='D'?4:6])}
 function masterWB(){const wb=XLSX.utils.book_new(),allO=allB().sort((a,b)=>(a.cust.localeCompare(b.cust,'vi'))||(a.ref<b.ref?-1:a.ref>b.ref?1:(a.pkg-b.pkg)||0)),all=allO.filter(b=>!b.old);
   XLSX.utils.book_append_sheet(wb,sheet([['Container','Khách','Mã đơn (合同号)','Phòng / hạng mục','Loại','Kiện số','Tên hàng','Mã thùng','Trạng thái','Số phiếu','Thời gian xuất','Cách ghi nhận','Ghi chú','Số lần quét trùng'],...allO.map(b=>[clx(b.cont),CL(b.cust),b.ref,b.room,b.cat,b.pkg,b.name,b.code||(b.scan2?b.scan2+' (quét)':'(không mã)'),stT(b),b.slip||'',fmt(b.t),HOW[b.how]||'',b.note||'',dupN(b)||''])],[13,34,26,30,9,7,28,22,10,14,17,12,20]),'Trạng thái thùng');
   const cs=customers().sort((a,b)=>a.name.localeCompare(b.name,'vi'));
