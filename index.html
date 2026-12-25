@@ -11343,7 +11343,7 @@ const X_STY=(()=>{const f=(sz,b,c)=>`<font>${b?'<b/>':''}<sz val="${sz}"/><color
 function styledBlob(wb,st){const C=XLSX.CFB,z=C.read(new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})),{type:'array'}),enc=new TextEncoder(),dec=new TextDecoder(),
   put1=(n,t)=>{C.find(z,n).content=enc.encode(t)};put1('/xl/styles.xml',X_STY);
   st.forEach((fn,k)=>{const n=`/xl/worksheets/sheet${k+1}.xml`,c=C.find(z,n).content;put1(n,dec.decode(new Uint8Array(c)).replace(/<c r="([A-Z]+)(\d+)"/g,(m,a,r)=>`${m} s="${fn(+r,a)}"`))});
-  return new Blob([C.write(z,{type:'array',fileType:'zip',compression:true})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+  return new Blob([signX(C.write(z,{type:'array',fileType:'zip',compression:true}))],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
 /* thứ tự cột sheet 1 do Huynh chốt 25/12; tổng nằm cuối. Sheet 2 gom theo khách (cùng STT), mỗi đơn + cont một dòng. Phần bị ẩn chỉ ghi ở thẻ Tồn kho trong app */
 function invBlob(){const{show}=invSplit(),wb=XLSX.utils.book_new(),m=new Map(),sc=c=>cl(c).replace(/^SP\d{2}\./i,''),
     nm=c=>{const t=namePart(String(c).replace(/^(?:OP|OT|LD|O|D)\d{2,4}\.[A-Z0-9.]+\s*-\s*/i,''));return/ \/ /.test(t)&&!/ - |[\u4e00-\u9fff]/.test(t)?t:zinfo(c).nm},lines=(t,w)=>Math.max(1,Math.ceil(String(t).replace(/[\u3000-\u9fff\uff00-\uffef]/g,'xx').length/w)),hp=n=>({hpt:8+17*n});
