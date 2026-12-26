@@ -10365,12 +10365,22 @@ function saveSlip(s){dirty();return put('slips',s)}
 /* ================= downloads ================= */
 const inClaude=!!(window.claude&&window.claude.use);
 const dlP=inClaude?Promise.resolve(window.claude.use('downloads')).catch(()=>null):Promise.resolve(null);
+/* saveFile trả về: true = chắc chắn đã lưu; 'sent' = đã giao cho trình duyệt tải, không biết có lưu được không; false = chưa lưu.
+   Android: mở khung chọn chỗ lưu (Chrome 132+) để biết chắc file đã ghi; không có khung thì tải kiểu cũ. */
+const canPick=/Android/i.test(navigator.userAgent)&&typeof window.showSaveFilePicker==='function';
+async function pickSave(name,blob){const ext=name.slice(name.lastIndexOf('.')),t0=Date.now();let h;
+  try{h=await window.showSaveFilePicker({suggestedName:name,types:[{accept:{[ext==='.json'?'application/json':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']:[ext]}}]})}
+  catch(e){return e&&e.name==='AbortError'&&Date.now()-t0>400?'cancel':'none'}/* bị từ chối ngay lập tức = trình duyệt không mở được khung */
+  try{const w=await h.createWritable();await w.write(blob);await w.close();return(await h.getFile()).size===blob.size?'ok':'none'}catch(e){return'none'}}
 async function saveFile(name,blob){
   if(inClaude){const d=await dlP;
     if(!d){toast('Không tải được file ở đây. Mở trang này bằng Chrome trên điện thoại hoặc máy tính.',5000);return false}
     try{await d.save({filename:name,data:blob});toast('Đã lưu '+name);return true}
     catch(e){toast(e&&e.code==='declined'?'Đã hủy tải file':e&&e.code==='host_unavailable'?'Ứng dụng Claude không lưu được file: mở link bằng Chrome.':'Không tải được: '+(e&&(e.code||e.message)),5000);return false}}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Đã tải '+name);return true}
+  if(canPick){const k=await pickSave(name,blob);
+    if(k==='ok'){toast('Đã lưu '+name,4000);return true}
+    if(k==='cancel'){toast('Đã hủy, chưa lưu file',4000);return false}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);toast(`Đang tải ${name}. Xem trong thư mục Tải xuống (Download) của máy.`,6000);return'sent'}
 /* ================= Google Drive (sao lưu thẳng) ================= */
 const GCID='443492411518-0fktvqo5j4n5q44h9frtvsmu7muqk2j7.apps.googleusercontent.com';/* Client ID Google OAuth (Web) của Huynh, origin https://huynhxuan1101.github.io */
 const gcid=()=>S.kv.gcid||GCID;
@@ -11328,8 +11338,8 @@ function finishDlg(){const slip=openSlipOf(cur);const bx=slipBx(slip),miss=bx.fi
   <label>Ghi chú phiếu (xe, người nhận, lý do thiếu…)<textarea id="snote" rows="3">${esc(slip.note)}</textarea></label>
   <div class="acts">${slip.items.length||exN(slip)?'':'<button class="danger" data-act="dropSlip">Hủy phiếu trống</button>'}<button data-close>Quay lại quét</button><button class="pri" data-act="closeSlip" ${slip.items.length||exN(slip)?'':'disabled'}>Lưu phiếu & tải Excel</button></div>`)}
 async function closeSlip(){const slip=openSlipOf(cur);slip.note=$('#snote').value.trim();slip.end=Date.now();await saveSlip(slip);stopCam();closeDlg();fbHTML='Sẵn sàng.';fbCls='';
-  await exportSlip(slip);await gSlip(slip);render();
-  showDlg(`<h3>Đã lưu phiếu ${esc(slip.id)}</h3><p>${slip.items.length} thùng${(()=>{const k=slipKg(slip);return k.kg?` · ${kgF(k.kg)} kg`:''})()}${exN(slip)?` + ${exN(slip)} kiện dư so với file`:''}. File Excel phiếu đã được tạo.</p><p class="mute">${gcid()?(!(S.kv.gq||[]).includes(slip.id)?'Phiếu Excel đã lưu vào Drive (thư mục ngày của phiếu).':'Bấm "Sao lưu lên Drive" để lưu dữ liệu và phiếu này vào Drive.'):'Nên sao lưu dữ liệu sau mỗi ngày làm việc (file .json, giữ trong Drive hoặc Zalo).'}</p><div class="acts"><button data-close>Để sau</button><button class="pri" data-act="backupShare">Sao lưu lên Drive</button></div>`)}
+  const gq=gSlip(slip);/* đưa vào Drive/hàng chờ trước, không đợi người dùng chọn chỗ lưu */const xs=await exportSlip(slip);await gq;render();
+  showDlg(`<h3>Đã lưu phiếu ${esc(slip.id)}</h3><p>${slip.items.length} thùng${(()=>{const k=slipKg(slip);return k.kg?` · ${kgF(k.kg)} kg`:''})()}${exN(slip)?` + ${exN(slip)} kiện dư so với file`:''}. ${xs===true?'File Excel phiếu đã lưu vào máy.':xs?'File Excel phiếu đang tải về, xem trong thư mục Tải xuống.':'<b>Chưa lưu Excel vào máy</b>, tải lại được ở tab Phiếu xuất.'}</p><p class="mute">${gcid()?(!(S.kv.gq||[]).includes(slip.id)?'Phiếu Excel đã lưu vào Drive (thư mục ngày của phiếu).':'Bấm "Sao lưu lên Drive" để lưu dữ liệu và phiếu này vào Drive.'):'Nên sao lưu dữ liệu sau mỗi ngày làm việc (file .json, giữ trong Drive hoặc Zalo).'}</p><div class="acts"><button data-close>Để sau</button><button class="pri" data-act="backupShare">Sao lưu lên Drive</button></div>`)}
 const notArr=c=>![...S.old.values()].some(b=>b.cont===c)&&![...S.boxes.values()].some(b=>b.cont===c&&b.st!=='chua');
 function slipWB(s){const items=s.items.map(i=>S.boxes.get(i.id)).filter(Boolean);const rc={};for(const b of allB())rc[b.ref]=(rc[b.ref]||0)+1;const kth=b=>`${b.pkg}/${rc[b.ref]||'?'}`,kgOf=l=>Math.round(l.reduce((t,b)=>t+(Number(b.gw)||0),0)*100)/100;
   const miss=boxesOf(s.cust).filter(b=>b.st!=='xuat');const wb=XLSX.utils.book_new();const ex=exNumbered(s.cust).filter(x=>x.slip===s.id),en=exN(s);
@@ -11413,7 +11423,9 @@ async function backup(share){const data={app:'kiemhang',by:BY,v:1,at:Date.now(),
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name});ok=true;toast('Đã gửi file sao lưu. Kiểm tra trong Drive.',4000)}catch(e){if(e&&e.name==='AbortError'){toast('Đã hủy');return}}}
     else toast('Trang này không mở được bảng chia sẻ: file sẽ được tải về, rồi mở Drive để tải lên.',5000)}
   if(!ok)ok=await saveFile(name,blob);
-  if(ok){kvSet('dirty',0);kvSet('lastBackup',Date.now());closeDlg();render()}}
+  if(ok==='sent')return showDlg(`<h3>Đã thấy file chưa?</h3><p>Trình duyệt này không báo cho app biết file đã lưu được hay chưa. Mở app <b>Files</b> (hoặc <b>File của bạn</b>), vào <b>Tải xuống</b> (Download), tìm file:</p><p style="word-break:break-all"><b>${esc(name)}</b></p><p class="mute">Không thấy file: mở trang này bằng Chrome rồi tải lại${gcid()?', hoặc dùng nút "Sao lưu lên Drive"':''}. Chỉ khi bấm "Đã thấy file" app mới ghi giờ sao lưu.</p><div class="acts"><button data-close>Không thấy</button><button class="pri" data-act="backupSeen" data-at="${data.at}">Đã thấy file</button></div>`);
+  if(ok)backupDone(data.at)}
+function backupDone(at){kvSet('dirty',0);kvSet('lastBackup',at);closeDlg();render()}
 async function restore(file){let d;try{d=JSON.parse(await file.text())}catch(e){}
   if(!d||d.app!=='kiemhang'||!Array.isArray(d.boxes)){showDlg('<h3>File không hợp lệ</h3><p>Đây không phải file sao lưu của ứng dụng kiểm hàng.</p><div class="acts"><button data-close>Đóng</button></div>');return}
   showDlg(`<h3>Khôi phục bản sao lưu?</h3><p>Bản lúc ${esc(fmt(d.at))}: ${d.boxes.length} thùng, ${d.slips.length} phiếu. <b>Toàn bộ dữ liệu hiện tại trên máy này sẽ bị thay thế.</b></p><div class="acts"><button data-close>Không</button><button class="danger" id="doRestore">Khôi phục</button></div>`);
@@ -11667,6 +11679,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     case'closeSlip':closeSlip();break;
     case'dropSlip':{const s=openSlipOf(cur);S.slips.delete(s.id);if(storageOK){const tx=idb.transaction('slips','readwrite');tx.objectStore('slips').delete(s.id)}stopCam();closeDlg();render();break}
     case'backup':backup();break;
+    case'backupSeen':backupDone(+d.at);toast('Đã ghi giờ sao lưu');break;
     case'backupShare':backup(true);break;
     case'invx':saveFile(`TonKho_${stamp()}.xlsx`,invBlob());break;
     case'master':saveFile(`TongHop_KiemHang_${stamp()}.xlsx`,xlsxBlob(masterWB()));break;
