@@ -10398,7 +10398,7 @@ function gToken(){if(gOK())return Promise.resolve(gTok.t);
       error_callback:e=>rej(Object.assign(new Error(e&&e.type==='popup_closed'?'Đã đóng cửa sổ Google':e&&e.type==='popup_failed_to_open'?'Trình duyệt chặn cửa sổ Google: bấm lại nút':'Đăng nhập Google lỗi'),{code:e&&e.type}))});
     gCli.requestAccessToken({prompt:''})}))}
 async function gFetch(url,opt={}){const t=await gToken();const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+t}});
-  if(r.status===401){gTok=null;try{localStorage.removeItem('kh_gtok')}catch(e){};throw new Error('Phiên Google hết hạn: bấm lại nút sao lưu')}
+  if(r.status===401){gTok=null;try{localStorage.removeItem('kh_gtok')}catch(e){};throw new Error('Phiên Google hết hạn: bấm lại nút')}
   if(!r.ok)throw new Error('Drive lỗi '+r.status+': '+(await r.text()).slice(0,120));return r.json()}
 async function gDir(name,parent){const q=`name='${name.replace(/'/g,"\\'")}' and mimeType='${FOLDER}' and '${parent}' in parents and trashed=false`;
   const l=await gFetch(DRV+'?fields=files(id)&q='+encodeURIComponent(q));if(l.files&&l.files.length)return l.files[0].id;
@@ -10406,26 +10406,44 @@ async function gDir(name,parent){const q=`name='${name.replace(/'/g,"\\'")}' and
 const gParts=d=>{d=new Date(d);return['kiemhang',`${d.getFullYear()}-${pad(d.getMonth()+1)}`,`${pad(d.getDate())}-${pad(d.getMonth()+1)}`]};
 async function gPath(parts){const c=S.kv.gdirs||{};let p='root',k='';
   for(const n of parts){k+='/'+n;if(c[k]){p=c[k];continue}p=await gDir(n,p);c[k]=p}kvSet('gdirs',c);return p}
-async function gPut(name,blob,when){const parts=gParts(when);let dir;
+/* pre: đã có file tên bắt đầu bằng pre trong thư mục ngày thì ghi đè, không tạo file trùng. Trả về đường dẫn; gLast = id file vừa ghi */
+let gLast='';
+async function gPut(name,blob,when,pre){const parts=gParts(when);let dir;
   try{dir=await gPath(parts)}catch(e){throw e}
-  const up=async d=>{const fd=new FormData();fd.append('meta',new Blob([JSON.stringify({name,parents:[d]})],{type:'application/json'}));fd.append('file',blob);
-    return gFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name',{method:'POST',body:fd})};
+  const up=async d=>{let old='';
+    if(pre){const l=await gFetch(DRV+'?fields=files(id,name)&pageSize=1000&orderBy=modifiedTime desc&q='+encodeURIComponent(`'${d}' in parents and trashed=false`));old=((l.files||[]).find(f=>f.name.startsWith(pre))||{}).id||''}
+    const fd=new FormData();fd.append('meta',new Blob([JSON.stringify(old?{name}:{name,parents:[d]})],{type:'application/json'}));fd.append('file',blob);
+    const f=await gFetch(`https://www.googleapis.com/upload/drive/v3/files${old?'/'+old:''}?uploadType=multipart&fields=id,name,trashed`,{method:old?'PATCH':'POST',body:fd});
+    if(f.trashed)throw new Error('Drive lỗi 404: thư mục nằm trong thùng rác');gLast=f.id};
   try{await up(dir)}catch(e){if(!/ 404/.test(e.message))throw e;kvSet('gdirs',{});dir=await gPath(parts);await up(dir)}/* thư mục bị xóa trên Drive → tạo lại */
   kvSet('gday',dir);return parts.join(' / ')+' / '+name}
 const slipFile=s=>`${s.id}_${fnSafe(s.cust)}${s.edit?'_sua':''}.xlsx`;
+/* s.gd = {id file, at lúc lên Drive}; ghi thẳng, không tính là dữ liệu mới cần sao lưu */
+async function gSlipPut(s){const at=Date.now();await gPut(slipFile(s),xlsxBlob(slipWB(s)),s.end||s.start,s.id+'_');s.gd={id:gLast,at};await put('slips',s);kvSet('gq',(S.kv.gq||[]).filter(x=>x!==s.id))}
+let gUp='';
+async function slipUp(s){/* nút "Tải lên Drive" ở từng phiếu */
+  if(inClaude)return noDrive();if(gUp)return toast('Đang tải phiếu '+gUp+', đợi xong rồi bấm lại');
+  gUp=s.id;const re=()=>{if(tab==='slips'&&!dlg.open)renderSlips()};re();toast('Đang tải phiếu lên Drive…',30000);
+  try{await gToken();await gSlipPut(s);toast('Đã lưu phiếu '+s.id+' vào Drive',4000)}
+  catch(e){const q=S.kv.gq||[];if(!q.includes(s.id))kvSet('gq',[...q,s.id]);toast('Chưa lên Drive được: '+(e instanceof TypeError?'không có mạng':e.message||e),6000)}
+  finally{gUp='';re()}}
+function slipDrv(s){if((S.kv.gq||[]).includes(s.id))return'<div class="mute" style="margin-top:6px">Chưa lên Drive, sẽ lên cùng lần sao lưu tới</div>';
+  if(!s.gd)return'';const l=`<a href="https://drive.google.com/file/d/${esc(s.gd.id)}/view" target="_blank" rel="noopener">Mở file</a>`;
+  return s.edit>s.gd.at?`<div style="margin-top:6px;color:var(--bad)">Phiếu đã sửa, bản trên Drive là bản cũ · ${l}</div>`:`<div class="mute" style="margin-top:6px">Đã lên Drive ${esc(fmt(s.gd.at))} · ${l}</div>`}
 async function gSlip(s){/* phiếu Excel → thư mục ngày của phiếu; chưa đăng nhập thì để hàng chờ */
   if(!gcid()||inClaude)return;const q=(S.kv.gq||[]).filter(x=>x!==s.id);
-  if(gOK())try{await gPut(slipFile(s),xlsxBlob(slipWB(s)),s.end||s.start);kvSet('gq',q);toast('Phiếu đã lưu vào Drive');return}catch(e){}
+  if(gOK())try{await gSlipPut(s);toast('Phiếu đã lưu vào Drive');return}catch(e){}
   q.push(s.id);kvSet('gq',q)}
 async function gFlush(){let n=0;const day=S.kv.gday;try{for(const id of[...(S.kv.gq||[])]){const s=typeof id==='string'?S.slips.get(id):null;
-  if(s)await gPut(slipFile(s),xlsxBlob(slipWB(s)),s.end||s.start);else if(id&&id.b)await gPut(id.n,id.b,id.at);kvSet('gq',(S.kv.gq||[]).filter(x=>x!==id));if(s||(id&&id.b))n++}}finally{kvSet('gday',day)}return n}
+  if(s)await gSlipPut(s);else if(id&&id.b)await gPut(id.n,id.b,id.at);kvSet('gq',(S.kv.gq||[]).filter(x=>x!==id));if(s||(id&&id.b))n++}}finally{kvSet('gday',day)}return n}
 async function gFile(name,blob){/* file Excel khác (nhận cont) → thư mục ngày; lỗi thì để hàng chờ */
   if(!gcid()||inClaude)return;const at=Date.now();
   try{await gPut(name,blob,at);toast('Đã lưu '+name+' vào Drive',3000)}
   catch(e){kvSet('gq',[...(S.kv.gq||[]),{n:name,at,b:blob}]);toast('Chưa lên Drive được, file sẽ lên cùng lần sao lưu tới',4000)}}
 const gDayLink=()=>S.kv.gday?`https://drive.google.com/drive/folders/${S.kv.gday}`:'https://drive.google.com/drive/my-drive';
+const noDrive=()=>showDlg('<h3>Chưa lưu thẳng lên Drive ở đây</h3><p>Trong Claude không đăng nhập Google được. Mở app bằng link <b>huynhxuan1101.github.io/kiem-hang</b> trên Chrome rồi bấm lại.</p><div class="acts"><button data-close>Đóng</button></div>');
 async function driveBackup(data){
-  if(inClaude){showDlg('<h3>Chưa lưu thẳng lên Drive ở đây</h3><p>Trong Claude không đăng nhập Google được. Mở app bằng link <b>huynhxuan1101.github.io/kiem-hang</b> trên Chrome rồi bấm lại.</p><div class="acts"><button data-close>Đóng</button></div>');return false}
+  if(inClaude){noDrive();return false}
   toast('Đang lưu lên Drive…',20000);const d=new Date(),name=`saoluu_${pad(d.getHours())}h${pad(d.getMinutes())}.json`;
   try{const p=await gPut(name,new Blob([JSON.stringify(data)],{type:'application/json'}),d);let n=0,qe='';
     try{n=await gFlush()}catch(e){qe=e.message}
@@ -11359,7 +11377,7 @@ let slipQ='';
 const slO=new Map(),slA=(k,def)=>` data-sg="${k}" data-def="${def?1:''}"${(slO.has(k)?slO.get(k):def)?' open':''}`;
 const slTxt=(n,ex,kg)=>`${n} thùng${kg?` · ${kgF(kg)} kg`:''}${ex?` + ${ex} dư so với file`:''}`;
 function slipCard(s,day){const w=day?fmt(s.end).slice(11):fmt(s.end);
-  return`<div class="card"><div class="row"><b class="grow">${esc(s.id)}</b><span class="mute">${s.end?w:'<b style="color:var(--acc)">Đang mở</b>'}</span></div><div>${esc(CL(s.cust))}</div><div class="mute">${slTxt(s.items.length,exN(s),slipKg(s).kg)}${s.errs.length?` · ${s.errs.length} lần quét lỗi`:''}${s.note?` · ${esc(s.note)}`:''}</div><div class="row" style="margin-top:8px">${s.end?`<button data-xslip="${esc(s.id)}">Tải Excel phiếu</button>`:`<button class="pri" data-goslip="${esc(s.cust)}">Tiếp tục quét</button><button class="danger" data-cancelslip="${esc(s.id)}">Hủy phiếu</button>`}</div>${handBtn({slip:s.id},'s:'+s.id)}</div>`}
+  return`<div class="card"><div class="row"><b class="grow">${esc(s.id)}</b><span class="mute">${s.end?w:'<b style="color:var(--acc)">Đang mở</b>'}</span></div><div>${esc(CL(s.cust))}</div><div class="mute">${slTxt(s.items.length,exN(s),slipKg(s).kg)}${s.errs.length?` · ${s.errs.length} lần quét lỗi`:''}${s.note?` · ${esc(s.note)}`:''}</div><div class="row" style="margin-top:8px">${s.end?`<button data-xslip="${esc(s.id)}">Tải Excel phiếu</button>${gcid()?`<button data-gslip="${esc(s.id)}"${gUp===s.id?' disabled':''}>${gUp===s.id?'Đang tải…':s.gd?'Tải lại lên Drive':'Tải lên Drive'}</button>`:''}`:`<button class="pri" data-goslip="${esc(s.cust)}">Tiếp tục quét</button><button class="danger" data-cancelslip="${esc(s.id)}">Hủy phiếu</button>`}</div>${s.end?slipDrv(s):''}${handBtn({slip:s.id},'s:'+s.id)}</div>`}
 function slipGroups(list){const now=new Date(),td=dayKey(now),yd=dayKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1)),ms=new Map(),hw={};
   for(const x of handList({all:1}))if(x.k==='s'&&x.w)hw[x.b.slip]=(hw[x.b.slip]||0)+1;
   for(const s of list){const d=dayKey(s.end),m=d.slice(0,7);if(!ms.has(m))ms.set(m,new Map());const g=ms.get(m);if(!g.has(d))g.set(d,[]);g.get(d).push(s)}
@@ -11623,6 +11641,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(d.zmove){const b=S.boxes.get(d.zmove);b.zone=b.cust;b.zt=Date.now();b.zhow='chuyen';saveBox(b);closeDlg();toast('Đã ghi: kiện đã chuyển sang khu '+b.cust,3500);rerender();if(zsum)render();return}
   if(d.zhere){const b=S.boxes.get(d.zhere);closeDlg();zoneBox(b,'tay');return}
   if(d.zclear){const b=S.boxes.get(d.zclear);b.zone='';b.zt=0;saveBox(b);closeDlg();rerender();return}
+  if(d.gslip){const s=S.slips.get(d.gslip);if(s)slipUp(s);return}
   if(d.xslip){const s=S.slips.get(d.xslip);if(s)exportSlip(s);return}
   if(d.goslip){cur=d.goslip;tab='ship';render();return}
   if(d.cancelslip){const id=d.cancelslip;showDlg(`<h3>Hủy phiếu ${esc(id)}?</h3><p>Các thùng đã quét trong phiếu sẽ trở lại trạng thái chưa xuất.</p><div class="acts"><button data-close>Không</button><button class="danger" data-docancel="${esc(id)}">Hủy phiếu</button></div>`);return}
