@@ -11253,8 +11253,8 @@ function ncMergeDlg(ref){const b0=[...S.boxes.values()].find(b=>b.ref===ref);if(
   showDlg(`<h3>Ghép đơn ${esc(ref)} vào khách</h3><p class="mute" style="margin-top:-4px">Đang thuộc: <b style="color:var(--ink)">${esc(CL(from))}</b></p><input type="search" id="nmq" placeholder="Gõ mã OP (vd 228) hoặc tên khách…" autocomplete="off"><div id="nmlist" style="max-height:50vh;overflow:auto;margin-top:6px"></div><div class="acts"><button data-close>Hủy</button></div>`);
   const q=$('#nmq');q.oninput=ncList;ncList()}
 let NCL=[];
-function ncList(){const v=($('#nmq').value||'').toLowerCase().trim(),mem=groupMembers();
-  const l=NCL.filter(x=>!v||(CL(x.g)+' '+(mem.get(x.g)||[]).join(' ')).toLowerCase().includes(v));
+function ncList(){const v=($('#nmq').value||'').trim(),mem=groupMembers();
+  const l=NCL.filter(x=>custHit(v,x.g,CL(x.g)+' '+(mem.get(x.g)||[]).join(' ')));
   $('#nmlist').innerHTML=l.map(x=>`<button data-ncto="${esc(x.g)}" style="display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 10px;min-height:44px"><b>${esc(CL(x.g))}</b>${x.s&&!v?' <span class="tg auto">trùng tên</span>':''}<br><span class="mute" style="font-size:11.5px">${esc([...new Set((mem.get(x.g)||[]).map(ordCode).filter(Boolean))].join(' · '))}</span></button>`).join('')||'<p class="mute">Không có khách nào khớp.</p>'}
 function recvWB(){const wb=XLSX.utils.book_new(),rc=rCusts(),cs=zConts(),mc=cs.size>1,all=[...S.boxes.values()].filter(b=>cs.has(b.cont));
   const nref={};allB().filter(b=>cs.has(b.cont)).forEach(b=>{nref[b.ref]=(nref[b.ref]||0)+1});const kso=b=>`${b.pkg}/${nref[b.ref]||'?'}`,cc=b=>mc?[clx(b.cont)]:[],ch=mc?['Cont']:[];
@@ -11505,7 +11505,7 @@ function addNoFileDlg(){const mem=groupMembers(),gs=[...mem.keys()].filter(g=>!/
     nb.forEach(b=>S.boxes.set(b.id,b));const o={ref:r,cust:raw,cust0:raw,room:'Nhập tay, không có file',prod:'',cat:'',qty:(o0&&o0.cont===cont?o0.qty:0)+q,cont,manual:true};S.orders.set(r,o);
     await put('boxes',nb);await put('orders',o);const conts=Object.assign({},S.kv.conts);if(!conts[cont])conts[cont]={at:now,file:'',lbl:k,manual:true};kvSet('conts',conts);dirty();
     await regroup();closeDlg();render();toast(`Đã thêm ${q} kiện cho ${CL(GN.get(raw)||raw)} (cont ${k})`,4000)}}
-function gList(){const v=($('#gq').value||'').toLowerCase(),mem=groupMembers(),gs=[...mem.keys()].filter(g=>!/^\(Không rõ/.test(g)&&(!v||(CL(g)+' '+mem.get(g).join(' ')).toLowerCase().includes(v))).sort((a,b)=>CL(a).localeCompare(CL(b),'vi'));
+function gList(){const v=($('#gq').value||'').trim(),mem=groupMembers(),gs=[...mem.keys()].filter(g=>!/^\(Không rõ/.test(g)&&custHit(v,g,CL(g)+' '+mem.get(g).join(' '))).sort((a,b)=>CL(a).localeCompare(CL(b),'vi'));
   for(const g of[...gsel])if(!mem.has(g))gsel.delete(g);
   $('#glist').innerHTML=gs.map(g=>{const l=mem.get(g),one=l.length===1;return`<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 2px;border-bottom:1px solid var(--line);font-size:13px"><input type="checkbox" data-gsel="${esc(g)}" ${gsel.has(g)?'checked':''} style="margin-top:3px"><span>${one?opHTML(l[0]):`<b>${esc(opsTxt(g)||'chưa có OP')}</b>`} · <b>${esc(one?(nameShow(l[0])||l[0]):CL(g).replace(/^[^·]*·\s*/,''))}</b>${one?'':` <span class="tg auto">${l.length} đơn</span>`}<br><span class="mute" style="font-size:11.5px">${esc([...new Set(l.map(ordCode).filter(Boolean))].join(' · '))}</span></span></label>`}).join('')||'<p class="mute">Không có khách nào.</p>'}
 let instEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(tab==='data')render()});
