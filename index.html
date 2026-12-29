@@ -10701,7 +10701,7 @@ function render(){setTabs();backupBanner();
 /* ---------- home: customers ---------- */
 function renderHome(){
   if(!S.boxes.size&&!S.old.size){V.innerHTML=`<div class="empty"><h2>Nạp file Excel container để bắt đầu</h2><p class="mute">File 发货清单 của Oppein (.xlsx) có sheet 详细清单 và 总清单.</p><label class="btn pri">Chọn file Excel<input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-import multiple></label>${storageOK?'':'<p class="err">Trình duyệt này không cho lưu dữ liệu. Dữ liệu sẽ mất khi đóng trang: hãy sao lưu thường xuyên.</p>'}</div>`;return}
-  const cs=customers().filter(c=>!custQ||c.name.toLowerCase().includes(custQ.toLowerCase()));
+  const cs=customers().filter(c=>custHit(custQ,c.name));
   cs.sort((a,b)=>(!!openSlipOf(b.name)-!!openSlipOf(a.name))||((a.out===a.tot)-(b.out===b.tot))||a.name.localeCompare(b.name,'vi'));
   const all=[...S.boxes.values()],out=all.filter(b=>b.st==='xuat').length,inn=all.filter(b=>b.st==='nhan').length;
   const card=c=>{const op=openSlipOf(c.name),p=Math.round(c.out/c.tot*100);return`<button class="cust card" data-cust="${esc(c.name)}"><b>${esc(CL(c.name))}</b><span class="mute">${c.refs.size} đơn · đã xuất ${c.out}/${c.tot} thùng${c.kg?` · <span style="font-weight:700;color:var(--ink,inherit)">${kgF(c.kgo)}/${kgF(c.kg)} kg</span>${c.nokg?` <span style="font-size:12px">(${c.nokg} kiện chưa có kg)</span>`:''}`:''}${c.out===c.tot?' · <span style="color:var(--ok)">ĐỦ</span>':''}${(()=>{const n=[...S.slips.values()].filter(s=>s.cust===c.name).reduce((a,s)=>a+exN(s),0);return n?` · <span style="color:#e06a00">+${n} dư</span>`:''})()}${op?` · <span style="color:var(--acc)">đang mở ${esc(op.id)}</span>`:''}</span>${c.conts.size>1?`<span class="mute" style="display:block;font-size:12.5px">${contStat(boxesOf(c.name)).map(x=>`${esc(cl(x.c))} <b style="color:${x.out===x.n?'var(--ok)':'inherit'}">${x.out}/${x.n}</b>`).join(' · ')}</span>`:''}<div class="bar"><i style="width:${p}%"></i></div></button>`};
@@ -10709,7 +10709,7 @@ function renderHome(){
   const isDone=c=>!custQ&&c.out===c.tot&&!openSlipOf(c.name),main=cs.filter(c=>!isDone(c)),done=cs.filter(isDone);
   V.innerHTML=`<h2>Xuất hàng theo khách</h2>
   <div class="stat"><div><b>${all.length}</b><span>Tổng thùng</span></div><div><b>${inn}</b><span>Trong kho</span></div><div><b>${out}</b><span>Đã xuất</span></div></div>
-  <input type="search" id="cq" placeholder="Tìm khách…" value="${esc(custQ)}">
+  <input type="search" id="cq" placeholder="Tìm khách: tên hoặc mã OP, vd 131" value="${esc(custQ)}">
   <div style="position:relative;margin-top:8px"><input type="search" id="hq" placeholder="Tra lịch sử kiện: gõ đuôi mã đơn + số kiện, vd 2006w1 1"><div id="hsug" class="sug" hidden></div></div>
   ${main.map(card).join('')||(cs.length?'<p class="mute" style="margin:14px 2px 0">Không còn khách nào chờ giao.</p>':'<p class="mute">Không tìm thấy khách.</p>')}
   ${done.length?`<details class="cdone"${dkA('cdone')}><summary><b>Đã giao đủ (${done.length} khách)</b></summary>${done.map(card).join('')}</details>`:''}`;
@@ -10885,6 +10885,9 @@ const opHTML=r=>{const o=[...(ROPS.get(r)||[])].join(' / ');return o?`<b>${esc(o
 function setOpDlg(r){const cur=MANU.has(r)?[...(ROPS.get(r)||[])][0]:'';showDlg(`<h3>Mã OP cho khách</h3><p><b>${esc(nameShow(r)||r)}</b><br><span class="mute">${esc(ordCode(r))}</span></p><p class="mute">Máy nhớ mã này theo tên + địa chỉ khách, dùng cho cả file nạp sau nếu đơn thiếu mã OP. File có mã OP ở cột J thì dùng mã trong file.</p><input type="text" id="opin" value="${esc(cur)}" placeholder="VD: OP25.228" autocapitalize="characters" autocomplete="off"><p class="err" id="operr" hidden>Mã chưa đúng dạng, ví dụ OP25.228</p><div class="acts">${cur?`<button data-opdel="${esc(r)}">Xóa mã nhập tay</button>`:''}<button data-close>Hủy</button><button class="pri" data-opsave="${esc(r)}">Lưu</button></div>`);setTimeout(()=>{const i=$('#opin');if(i)i.focus()},50)}
 const rawLabel=r=>`${[...(ROPS.get(r)||[])].join(' / ')||'chưa có OP'} · ${nameShow(r)||r}`;
 const CL=c=>{if(!c)return'';const o=opsTxt(c),np=nameShow(String(c).replace(/^OP\d{2}\.[A-Z0-9.]+\s*-\s*/i,''))||c;return`${o||'chưa có OP'} · ${np}`};
+/* tìm khách: gõ mã OP (đủ hay vài số), tên có dấu hay không dấu, nhiều từ thì phải khớp hết */
+const foldVN=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase();
+const custHit=(q,c,more)=>{const h=foldVN(opsTxt(c)+' '+c+' '+(more||''));return foldVN(q).split(/\s+/).every(w=>h.includes(w))};
 const custCodes=c=>[...new Set([...GN].filter(([r,g])=>g===c).map(([r])=>ordCode(r)).filter(Boolean))].join(', ');
 function hlDiff(a,b){const nt=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');const bs=new Set(b.split(/\s+/).map(nt));return a.split(/\s+/).map(t=>t&&!bs.has(nt(t))?`<mark>${esc(t)}</mark>`:esc(t)).join(' ')}
 function revCard(r,ctx){const A=r.a,B=r.b,oa=[...A.ops].join(' / ')||'—',ob=[...B.ops].join(' / ')||'—';
@@ -11385,8 +11388,8 @@ function slipGroups(list){const now=new Date(),td=dayKey(now),yd=dayKey(new Date
   const name=d=>{const[y,m,x]=d.split('-');return(d===td?'Hôm nay':d===yd?'Hôm qua':['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'][new Date(+y,m-1,+x).getDay()])+`, ${x}/${m}`};
   return[...ms].map(([m,g],i)=>`<details class="sm"${slA(m,!i)}><summary><b>Tháng ${m.slice(5)}/${m.slice(0,4)}</b>${sub([...g.values()].flat())}</summary>${[...g].map(([d,l])=>`<details class="sd"${slA(d,d===td)}><summary><b>${name(d)}</b>${sub(l)}</summary>${l.map(s=>slipCard(s,d)).join('')}</details>`).join('')}</details>`).join('')}
 /* phiếu đang mở luôn nằm trên cùng; đang tìm thì hiện phẳng để không sót phiếu trong ngày thu gọn */
-function renderSlips(){const qq=slipQ.toLowerCase().trim(),list=[...S.slips.values()].filter(s=>!qq||(s.cust+' '+s.id).toLowerCase().includes(qq)).sort((a,b)=>(b.end||b.start)-(a.end||a.start));
-  V.innerHTML=`<h2>Phiếu xuất</h2><input type="search" id="sq" placeholder="Tìm phiếu theo tên khách…" value="${esc(slipQ)}"><div id="slist">${!list.length?`<p class="mute">${qq?'Không có phiếu nào khớp.':'Chưa có phiếu nào.'}</p>`:qq?list.map(s=>slipCard(s)).join(''):list.filter(s=>!s.end).map(s=>slipCard(s)).join('')+slipGroups(list.filter(s=>s.end))}</div>`;
+function renderSlips(){const qq=slipQ.trim(),list=[...S.slips.values()].filter(s=>custHit(qq,s.cust,s.id)).sort((a,b)=>(b.end||b.start)-(a.end||a.start));
+  V.innerHTML=`<h2>Phiếu xuất</h2><input type="search" id="sq" placeholder="Tìm phiếu: tên khách hoặc mã OP" value="${esc(slipQ)}"><div id="slist">${!list.length?`<p class="mute">${qq?'Không có phiếu nào khớp.':'Chưa có phiếu nào.'}</p>`:qq?list.map(s=>slipCard(s)).join(''):list.filter(s=>!s.end).map(s=>slipCard(s)).join('')+slipGroups(list.filter(s=>s.end))}</div>`;
   const q=$('#sq');q.oninput=()=>{slipQ=q.value;renderSlips();const n=$('#sq');n.focus();n.setSelectionRange(n.value.length,n.value.length)}}
 
 /* ---------- data tab ---------- */
