@@ -10696,7 +10696,7 @@ function backupBanner(){const d=S.kv.dirty,el=$('#bk');el.innerHTML='';return;/*
 function render(){setTabs();backupBanner();
   $('#hdrInfo').textContent=S.boxes.size+S.old.size?`${S.boxes.size} thùng · ${Object.keys(S.kv.conts||{}).length} cont`:'Chưa có dữ liệu';
   $('#endbar').hidden=true;
-  if(tab==='ship')cur?renderCust():renderHome();else if(tab==='recv')rcust?renderRCust():renderRecv();else if(tab==='zone')zcur?renderZone():zsum?renderZSum():renderZHome();else if(tab==='slips')renderSlips();else renderData()}
+  if(tab==='ship')cur?renderCust():renderHome();else if(tab==='recv')rcust?renderRCust():renderRecv();else if(tab==='zone')zcur?renderZone():zsum?renderZSum():renderZHome();else if(tab==='slips')renderSlips();else renderData();navSync()}
 
 /* ---------- home: customers ---------- */
 function renderHome(){
@@ -11711,6 +11711,36 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     case'wipe2':await clearAll();S.boxes.clear();S.old.clear();S.orders.clear();S.slips.clear();S.kv={};closeDlg();cur=null;render();toast('Đã xóa');break}
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&camOn)stopCam(true)});
+
+/* ---------- vuốt cạnh màn hình / nút Back của điện thoại: lùi một bước trong app (29/12) ---------- */
+/* nav = các màn đã đi qua, mỗi màn ứng với một mục lịch sử của trình duyệt {kh:số thứ tự}; {kh:-1} = mục chặn dưới cùng để hỏi trước khi thoát.
+   Mở màn mới → pushState; về màn đã có trong nav (kể cả bằng nút trong app) → lùi lịch sử về đúng mục đó, nên lịch sử không phình ra.
+   Không pushState ngoài cú chạm: Chrome bỏ qua các mục như vậy khi vuốt Back. Muốn dựng lại mục vừa lùi thì đi tới (go(1)) */
+let nav=[],navI=-1,navOn=false,navWait=null,navT=0,navY=0,navET=0;
+const navOK=!inClaude&&(()=>{try{return window===window.top&&!!history.pushState}catch(e){return false}})();
+const navV=()=>[tab,tab==='ship'?cur:null,tab==='recv'?rcust:null,tab==='zone'?zcur:null,tab==='zone'&&zsum];
+function navGo(n,f){navWait=f||navSync;clearTimeout(navT);navT=setTimeout(()=>{navWait=null;navOn=false/* không thấy popstate: cú chạm sau dựng lại từ đầu */},1500);history.go(n)}
+function navSync(){if(!navOn||navWait)return;if(navI<0){clearTimeout(navET);return navGo(1)}
+  const v=navV(),k=JSON.stringify(v);if(k===nav[navI].k)return;
+  const j=nav.findIndex((x,i)=>i<navI&&x.k===k);if(j>=0)return navGo(j-navI);
+  nav[navI].y=navY;nav.length=navI+1;nav.push({k,v,y:0});navI++;history.pushState({kh:navI},'')}
+function navStart(){if(navOn||navWait||!navOK)return;const st=history.state;
+  if(st&&st.kh>=0)return navGo(-st.kh-1,navStart0);/* trang vừa tải lại: bỏ các mục cũ */
+  navStart0()}
+function navStart0(){const v=['ship',null,null,null,false];nav=[{k:JSON.stringify(v),v,y:0}];navI=0;history.replaceState({kh:-1},'');history.pushState({kh:0},'');navOn=true;navSync()}
+function navShow(i){const n=nav[i];navI=i;stopCam();bigPend=null;hideBig();recent.clear();
+  [tab,cur,rcust,zcur,zsum]=n.v;if(cur&&!boxesOf(cur).length)cur=null;if(rcust&&!boxesOf(rcust).length)rcust=null;
+  filter='all';fbHTML=cur?'Sẵn sàng quét':'';fbCls='';fbSt=null;render();scrollTo(0,n.y||0)}
+if(navOK){history.scrollRestoration='manual';
+  document.addEventListener('click',()=>{navY=scrollY;navStart()},true);
+  addEventListener('popstate',e=>{const i=e.state&&e.state.kh;if(typeof i!=='number')return;
+    if(navWait){const f=navWait;navWait=null;clearTimeout(navT);navI=i;return f()}
+    if(!navOn)return;const d=i-navI;
+    if(d<0){const o=$('#big'),bg=!o.hidden&&!o.classList.contains('out');
+      /* đang mở bảng nhỏ hoặc thông báo lớn: chỉ đóng nó, màn hình giữ nguyên (Chrome Android tự đóng <dialog>, không tới đây) */
+      if(dlg.open||bg){if(!dlg.open)hideBig();else if(od&&od.cust&&$('#odw'))odMain();else closeDlg();navI=i;return navGo(-d)}}
+    if(i<0){navI=-1;toast('Vuốt lần nữa để thoát',3000);clearTimeout(navET);navET=setTimeout(()=>{if(navI<0&&!navWait)navGo(1)},3000);return}
+    if(nav[i])navShow(i)})}
 
 /* ---------- boot ---------- */
 (async()=>{try{idb=await idbOpen();storageOK=true;
