@@ -10842,27 +10842,39 @@ const lev=(a,b)=>{const m=a.length,n=b.length;let d=Array.from({length:n+1},(_,j
 const pkey=(a,b)=>a<b?a+'\u0001'+b:b+'\u0001'+a;
 let GN=new Map(),GK=new Map(),REV=[],GOPS=new Map(),ROPS=new Map(),MANU=new Set();
 const mopKey=r=>nkey(r)||'raw:'+r;
+/* file kiểu 326C: cột 户型 chỉ ghi mã khách (D2609.2097), tên khách nằm ở 房间号. cust0 vẫn giữ mã làm khóa, tên lấy từ phòng lúc gộp nên dữ liệu cũ trong máy cũng được */
+const CONLY=/^(?:OT|LD|O|D)\d{4}\.\d+$/i,CLEAD=/^(?:OP\d{2}\.[A-Z0-9.]+|(?:OT|LD|O|D)\d{4}\.\d+)(?:-\d+)?\s+-\s+/i;
+const NMCODE=/^(?:OP\.?\s?\d{2}\.[A-Z]?\d+|(?:OT|LD|O|D)\d{4}\.\d+)(?:-\d+)?(?:\s+-\s.*)?$/i;
+let RNM=new Map();
+const rawName=r=>RNM.get(r)||r;
+function roomName(rooms){const m=new Map();for(const[t,n]of rooms){const v=custName(t).replace(CCODE,'').replace(/^[\s·\-–]+|[\s\-–]+$/g,'').replace(/\s*[-–]\s*/,' - '),k=nkey(v);if(!k)continue;const x=m.get(k)||{v,n:0};x.n+=n;m.set(k,x)}
+  const l=[...m.values()],t=l.filter(x=>/^(?:ms|mrs?|anh|chị|cô|chú|bà|ông)[.\s]/i.test(x.v)),c=t.length?t:l.length===1?l:[];return c.sort((a,b)=>b.n-a.n||b.v.length-a.v.length).map(x=>x.v)[0]||''}
 async function regroup(){
   const info=new Map();
-  for(const b of allB()){if(!b.cust0)b.cust0=b.cust;let x=info.get(b.cust0);if(!x)info.set(b.cust0,x={raw:b.cust0,ops:new Set(),nk:nkey(b.cust0),oc:ORDC(b.cust0).toUpperCase()});const o=opOf(b.room);if(o)x.ops.add(o)}
+  for(const b of allB()){if(!b.cust0)b.cust0=b.cust;let x=info.get(b.cust0);if(!x)info.set(b.cust0,x={raw:b.cust0,ops:new Set(),nk:nkey(b.cust0),oc:ORDC(b.cust0).toUpperCase(),co:CONLY.test(b.cust0),rooms:new Map()});if(x.co)x.rooms.set(b.room||'',(x.rooms.get(b.room||'')||0)+1);else{const o=opOf(b.room);if(o)x.ops.add(o)}}
+  const rnm=new Map();for(const x of info.values())if(x.co){x.ops.add(x.raw.toUpperCase());x.nm=roomName(x.rooms);x.nk=x.nm?nkey(x.nm):'';if(x.nm)rnm.set(x.raw,x.nm)}RNM=rnm;
   const mop=S.kv.mop||{},manu=new Set();for(const x of info.values())if(!x.ops.size&&mop[mopKey(x.raw)]){x.ops.add(mop[mopKey(x.raw)]);manu.add(x.raw)}MANU=manu;
   const raws=[...info.values()].filter(x=>!/^\(Không rõ/.test(x.raw)).sort((a,b)=>a.raw.localeCompare(b.raw));
   const par=new Map(raws.map(x=>[x.raw,x.raw])),find=r=>{while(par.get(r)!==r){par.set(r,par.get(par.get(r)));r=par.get(r)}return r};
-  const kinds=new Map(),edges=[],rev=[],dec=S.kv.cpair||{};
+  const kinds=new Map(),edges=[],hold=[],rev=[],dec=S.kv.cpair||{};
   for(let i=0;i<raws.length;i++)for(let j=i+1;j<raws.length;j++){const A=raws[i],B=raws[j],k=pkey(A.raw,B.raw),d=dec[k];
     const sameOp=[...A.ops].some(o=>B.ops.has(o)),nameEq=!!A.nk&&!!B.nk&&(A.nk===B.nk||(Math.min(A.nk.length,B.nk.length)>=10&&(A.nk.startsWith(B.nk)||B.nk.startsWith(A.nk)))),bothOp=A.ops.size&&B.ops.size;
     let near=false;if(nameEq&&bothOp&&!sameOp)near=[...A.ops].some(a=>[...B.ops].some(b=>lev(a,b)<=2));
     if(d==='merge')edges.push([A.raw,B.raw,'tay']);else if(d==='no')continue;
-    else if(sameOp&&nameEq)edges.push([A.raw,B.raw,'op']);
+    else if(sameOp&&nameEq)(A.co||B.co?hold:edges).push([A.raw,B.raw,'op',A,B,k]);
     else if(A.oc&&A.oc===B.oc&&(sameOp||!bothOp))edges.push([A.raw,B.raw,'op']);
     else if(nameEq&&!bothOp)edges.push([A.raw,B.raw,'ten']);
     else if(sameOp)rev.push({k,a:A,b:B,why:'Cùng mã OP, tên/địa chỉ khác'});
     else if(nameEq)rev.push({k,a:A,b:B,why:near?'Cùng tên, mã OP lệch 1–2 ký tự':'Cùng tên, mã OP khác'})}
-  for(const[a,b,kd]of edges){const ra=find(a),rb=find(b);if(ra!==rb)par.set(rb,ra);kinds.set(a,(kinds.get(a)||new Set()).add(kd));kinds.set(b,(kinds.get(b)||new Set()).add(kd))}
+  const link=([a,b,kd])=>{const ra=find(a),rb=find(b);if(ra!==rb)par.set(rb,ra);kinds.set(a,(kinds.get(a)||new Set()).add(kd));kinds.set(b,(kinds.get(b)||new Set()).add(kd))};
+  edges.forEach(link);
+  /* dòng chỉ ghi mã mà khớp hai khách khác nhau cùng mã (AVA model house 2 / 3): không tự chọn, đưa vào Cần xem */
+  const hby=new Map();for(const h of hold){const c=h[3].co?h[0]:h[1];if(!hby.has(c))hby.set(c,[]);hby.get(c).push(h)}
+  for(const[c,l]of hby){const own=find(c),rs=new Set(l.map(h=>find(h[0]===c?h[1]:h[0])).filter(r=>r!==own));if(rs.size<=1)l.forEach(link);else l.forEach(h=>rev.push({k:h[5],a:h[3],b:h[4],why:'Cùng mã, khớp nhiều khách'}))}
   const groups=new Map();for(const x of raws){const r=find(x.raw);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(x)}
   const gn=new Map(),gk=new Map(),gops=new Map();
-  for(const l of groups.values()){const ops=new Set(l.flatMap(x=>[...x.ops]));let name=l[0].raw;
-    if(l.length>1){const op=[...ops][0]||'',byk=new Map();l.forEach(x=>{const np=namePart(x.raw),k=x.nk||np;if(np&&(!byk.has(k)||np.length>byk.get(k).length))byk.set(k,np)});const bk=[...byk.keys()],np=bk.filter(k=>!bk.some(o=>o!==k&&o.length>k.length&&o.startsWith(k))).map(k=>byk.get(k)).join(' / ')||l[0].raw;name=(op?op+' - ':'')+np;
+  for(const l of groups.values()){const ops=new Set(l.flatMap(x=>[...x.ops]));let name=l[0].nm?l[0].raw+' - '+l[0].nm:l[0].raw;
+    if(l.length>1){const op=[...ops][0]||'',byk=new Map();l.forEach(x=>{if(x.co&&!x.nm)return;const np=namePart(x.nm||x.raw),k=x.nk||np;if(np&&(!byk.has(k)||np.length>byk.get(k).length))byk.set(k,np)});const bk=[...byk.keys()],np=bk.filter(k=>!bk.some(o=>o!==k&&o.length>k.length&&o.startsWith(k))).map(k=>byk.get(k)).join(' / ')||l[0].raw;name=(op?op+' - ':'')+np;
       const ks=new Set(l.flatMap(x=>[...(kinds.get(x.raw)||[])]));gk.set(name,ks.has('tay')?'Gộp tay':ks.has('op')?'Tự gộp (cùng mã OP)':'Gộp theo tên')}
     l.forEach(x=>gn.set(x.raw,name));gops.set(name,ops)}
   for(const x of info.values())if(!gn.has(x.raw)){gn.set(x.raw,x.raw);gops.set(x.raw,x.ops)}
@@ -10873,6 +10885,8 @@ async function regroup(){
   for(const o of S.orders.values()){if(!o.cust0)o.cust0=o.cust;const n=gn.get(o.cust0)||o.cust0;if(o.cust!==n){o.cust=n;chO.push(o)}}
   for(const sl of S.slips.values()){const it=sl.items.map(i=>S.boxes.get(i.id)).find(Boolean);const n=it?it.cust:(o2n.get(sl.cust)||sl.cust);if(sl.cust!==n){sl.cust=n;chS.push(sl)}}
   if(o2n.size){const m=Object.assign({},S.kv.zmap);let ch=false;for(const[o,n]of o2n)if(m[o]&&!m[n]){m[n]=m[o];ch=true}if(ch)kvSet('zmap',m)}
+  /* tên hiện to / đọc to còn là mã: đổi sang tên khách, trừ khi tự gõ (u) */
+  {const m=Object.assign({},S.kv.zmap);let ch=false;for(const c of new Set(gn.values())){const z=m[c];if(z&&!z.u&&NMCODE.test(z.nm||'')){const t=shortName(c);if(t!==z.nm&&!NMCODE.test(t)){m[c]=Object.assign({},z,{nm:t});ch=true}}}if(ch)kvSet('zmap',m)}
   if(cur&&o2n.has(cur))cur=o2n.get(cur);if(rcust&&o2n.has(rcust))rcust=o2n.get(rcust);
   if(chB.length)await put('boxes',chB);if(chO.length)await put('orders',chO);if(chS.length)await put('slips',chS);if(chB.length||chO.length||chS.length)dirty()}
 const revFor=c=>REV.filter(r=>GN.get(r.a.raw)===c||GN.get(r.b.raw)===c);
@@ -10883,15 +10897,15 @@ function dupSlipWarn(){const m={};for(const sl of S.slips.values())if(!sl.end)(m
 const opsTxt=c=>[...(GOPS.get(c)||[])].join(' / ');
 const opHTML=r=>{const o=[...(ROPS.get(r)||[])].join(' / ');return o?`<b>${esc(o)}</b>${MANU.has(r)?` <button type="button" class="opbtn" data-setop="${esc(r)}">OP nhập tay ✎</button>`:''}`:`<button type="button" class="opbtn" data-setop="${esc(r)}">chưa có OP ✎</button>`};
 function setOpDlg(r){const cur=MANU.has(r)?[...(ROPS.get(r)||[])][0]:'';showDlg(`<h3>Mã OP cho khách</h3><p><b>${esc(nameShow(r)||r)}</b><br><span class="mute">${esc(ordCode(r))}</span></p><p class="mute">Máy nhớ mã này theo tên + địa chỉ khách, dùng cho cả file nạp sau nếu đơn thiếu mã OP. File có mã OP ở cột J thì dùng mã trong file.</p><input type="text" id="opin" value="${esc(cur)}" placeholder="VD: OP25.228" autocapitalize="characters" autocomplete="off"><p class="err" id="operr" hidden>Mã chưa đúng dạng, ví dụ OP25.228</p><div class="acts">${cur?`<button data-opdel="${esc(r)}">Xóa mã nhập tay</button>`:''}<button data-close>Hủy</button><button class="pri" data-opsave="${esc(r)}">Lưu</button></div>`);setTimeout(()=>{const i=$('#opin');if(i)i.focus()},50)}
-const rawLabel=r=>`${[...(ROPS.get(r)||[])].join(' / ')||'chưa có OP'} · ${nameShow(r)||r}`;
-const CL=c=>{if(!c)return'';const o=opsTxt(c),np=nameShow(String(c).replace(/^OP\d{2}\.[A-Z0-9.]+\s*-\s*/i,''))||c;return`${o||'chưa có OP'} · ${np}`};
+const rawLabel=r=>`${[...(ROPS.get(r)||[])].join(' / ')||'chưa có OP'} · ${nameShow(rawName(r))||r}`;
+const CL=c=>{if(!c)return'';const o=opsTxt(c),np=nameShow(String(c).replace(CLEAD,''))||c;return`${o||'chưa có OP'} · ${np}`};
 /* tìm khách: gõ mã OP (đủ hay vài số), tên có dấu hay không dấu, nhiều từ thì phải khớp hết */
 const foldVN=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase();
 const custHit=(q,c,more)=>{const h=foldVN(opsTxt(c)+' '+c+' '+(more||''));return foldVN(q).split(/\s+/).every(w=>h.includes(w))};
 const custCodes=c=>[...new Set([...GN].filter(([r,g])=>g===c).map(([r])=>ordCode(r)).filter(Boolean))].join(', ');
 function hlDiff(a,b){const nt=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');const bs=new Set(b.split(/\s+/).map(nt));return a.split(/\s+/).map(t=>t&&!bs.has(nt(t))?`<mark>${esc(t)}</mark>`:esc(t)).join(' ')}
 function revCard(r,ctx){const A=r.a,B=r.b,oa=[...A.ops].join(' / ')||'—',ob=[...B.ops].join(' / ')||'—';
-  const side=(X,Y,ox,oy)=>`<div><b>${hlDiff(ox,oy)}</b><br><span class="mute">${esc(ordCode(X.raw)||'')}</span><br>${hlDiff(namePart(X.raw)||X.raw,namePart(Y.raw)||Y.raw)}</div>`;
+  const side=(X,Y,ox,oy)=>`<div><b>${hlDiff(ox,oy)}</b><br><span class="mute">${esc(ordCode(X.raw)||'')}</span><br>${hlDiff(namePart(rawName(X.raw))||X.raw,namePart(rawName(Y.raw))||Y.raw)}</div>`;
   return`<div class="ybox"><b>${esc(r.why)}</b><div class="cmp">${side(A,B,oa,ob)}${side(B,A,ob,oa)}</div><div class="acts"><button class="pri" data-pmerge="${esc(r.k)}"${ctx?` data-then="${esc(ctx)}"`:''}>${ctx?'Gộp và tính vào phiếu':'Gộp, cùng khách'}</button><button data-pno="${esc(r.k)}">Không phải cùng khách</button></div></div>`}
 const tagsHTML=b=>(dupN(b)?`<span class="tg dup">trùng ×${dupN(b)}</span>`:'')+(b.virt&&b.scan2&&b.auto?'<span class="tg auto">Tự gán</span>':'');
 
@@ -11125,7 +11139,7 @@ async function decodePhoto(file){feedback('','Đang đọc ảnh…',null,false)
 /* ================= Nhận cont (quét ở cửa cont) ================= */
 const PAL=['#e6194b','#3cb44b','#ffe119','#4363d8','#f58231','#911eb4','#42d4f4','#f032e6','#bfef45','#fabed4','#469990','#9a6324','#800000','#aaffc3','#808000','#000075'];
 const txtOn=h=>{const n=parseInt(h.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return(r*299+g*587+b*114)/1000>150?'#111':'#fff'};
-function shortName(c){const p=c.split(' - ').map(x=>x.trim()).filter(Boolean);return(p.length>=2&&/^OP/i.test(p[0])?p[1]:c).replace(/\s*-\s*0$/,'')}
+function shortName(c){const p=c.split(' - ').map(x=>x.trim()).filter(Boolean);return(p.length>=2&&/^(?:OP|(?:OT|LD|O|D)\d{4}\.\d)/i.test(p[0])?p[1]:c).replace(/\s*-\s*0$/,'')}
 function zmapEnsure(custs){const m=Object.assign({},S.kv.zmap);let ch=false;let mx=Math.max(0,...Object.values(m).map(x=>x.n||0));
   for(const c of custs)if(!m[c]){mx++;m[c]={n:mx,color:PAL[(mx-1)%PAL.length],nm:shortName(c)};ch=true}if(ch)kvSet('zmap',m);return m}
 const zinfo=c=>(S.kv.zmap||{})[c]||zmapEnsure([c])[c];
@@ -11430,7 +11444,7 @@ function masterWB(){const wb=XLSX.utils.book_new(),allO=allB().sort((a,b)=>(a.cu
   const cs=customers().sort((a,b)=>a.name.localeCompare(b.name,'vi'));
   XLSX.utils.book_append_sheet(wb,sheet([['Khách','Số đơn','Tổng thùng','Chưa nhận','Đã nhận (trong kho)','Đã xuất','Còn phải giao'],...cs.map(c=>{const b=boxesOf(c.name);return[CL(c.name),c.refs.size,c.tot,b.filter(x=>x.st==='chua').length,b.filter(x=>x.st==='nhan').length,c.out,c.tot-c.out]})],[40,8,10,10,18,9,13]),'Tồn kho theo khách');
   {const m=new Map(),ck=new Set();for(const b of invBoxes()){let x=m.get(b.cust);if(!x)m.set(b.cust,x={c:b.cust,n:0,bc:{}});x.n++;x.bc[b.cont]=(x.bc[b.cont]||0)+1;ck.add(b.cont)}const cc=[...ck].sort((a,b)=>cl(a).localeCompare(cl(b)));const l=[...m.values()].sort((a,b)=>b.n-a.n);
-   XLSX.utils.book_append_sheet(wb,sheet([['Mã OP','Khách','Tổng kiện',...cc.map(cl)],['','TỔNG',l.reduce((a,x)=>a+x.n,0),...cc.map(c=>l.reduce((a,x)=>a+(x.bc[c]||0),0))],...l.map(x=>[opsTxt(x.c)||'chưa có OP',nameShow(String(x.c).replace(/^OP\d{2}\.[A-Z0-9.]+\s*-\s*/i,''))||x.c,x.n,...cc.map(c=>x.bc[c]||'')])],[14,40,10,...cc.map(()=>12)]),'Tồn kho')}
+   XLSX.utils.book_append_sheet(wb,sheet([['Mã OP','Khách','Tổng kiện',...cc.map(cl)],['','TỔNG',l.reduce((a,x)=>a+x.n,0),...cc.map(c=>l.reduce((a,x)=>a+(x.bc[c]||0),0))],...l.map(x=>[opsTxt(x.c)||'chưa có OP',nameShow(String(x.c).replace(CLEAD,''))||x.c,x.n,...cc.map(c=>x.bc[c]||'')])],[14,40,10,...cc.map(()=>12)]),'Tồn kho')}
   XLSX.utils.book_append_sheet(wb,sheet([['Container','Khách','Mã đơn','Phòng','Kiện số','Tên hàng','Mã thùng','Ghi chú'],...(a=>all.filter(b=>b.st!=='xuat'&&a.has(b.cont)))(arrConts()).map(b=>[clx(b.cont),CL(b.cust),b.ref,b.room,b.pkg,b.name,b.code||'(không mã)',b.st==='chua'?'Chưa quét nhận':''])],[13,34,26,30,7,28,22,16]),'Đang trong kho');
   XLSX.utils.book_append_sheet(wb,sheet([['Số phiếu','Khách','Bắt đầu','Kết thúc','Số thùng','Kiện dư so với file','Lỗi quét','Ghi chú'],...[...S.slips.values()].sort((a,b)=>a.start-b.start).map(s=>[s.id,CL(s.cust),fmt(s.start),s.end?fmt(s.end):'Đang mở',s.items.length,exN(s)||'',s.errs.length,s.note])],[16,34,17,17,9,12,9,30]),'Phiếu xuất');
   {const cs=[...new Set([...S.slips.values()].filter(s=>exN(s)).map(s=>s.cust))],rows=[];for(const c of cs)for(const x of exNumbered(c))rows.push([CL(c),x.slip,exLbl(x),x.qty||1,exRefOf(x,c)||'(không rõ đơn)',x.raw||'(nhập tay)',x.kg||'',HOW[x.how]||x.how,fmt(x.t),x.note||'']);
@@ -11486,7 +11500,7 @@ const gsel=new Set();
 function groupMembers(){const mem=new Map();for(const[raw,g]of GN){if(!mem.has(g))mem.set(g,[]);mem.get(g).push(raw)}return mem}
 function groupCard(){if(!S.boxes.size)return'';const merged=[...groupMembers()].filter(([g,l])=>l.length>1);
   return`<details class="card"${S.kv.gOpen?' open':''} data-gdet><summary><b>Gộp / Tách khách</b> <span class="mute">${merged.length} khách đã gộp</span></summary>
-  ${merged.map(([g,l])=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${esc(CL(g))}</b> <span class="tg auto">${esc(GK.get(g)||'')}</span>${l.map(r=>`<div class="row" style="font-size:13px;margin-top:4px;flex-wrap:nowrap"><span style="flex:1">${opHTML(r)} · ${esc(nameShow(r)||r)}<br><span class="mute" style="font-size:11.5px">${esc(ordCode(r))}</span></span><button data-split="${esc(r)}" style="min-height:34px;padding:2px 10px">Tách ra</button></div>`).join('')}</div>`).join('')||'<p class="mute">Chưa có khách nào được gộp.</p>'}
+  ${merged.map(([g,l])=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${esc(CL(g))}</b> <span class="tg auto">${esc(GK.get(g)||'')}</span>${l.map(r=>`<div class="row" style="font-size:13px;margin-top:4px;flex-wrap:nowrap"><span style="flex:1">${opHTML(r)} · ${esc(nameShow(rawName(r))||r)}<br><span class="mute" style="font-size:11.5px">${esc(ordCode(r))}</span></span><button data-split="${esc(r)}" style="min-height:34px;padding:2px 10px">Tách ra</button></div>`).join('')}</div>`).join('')||'<p class="mute">Chưa có khách nào được gộp.</p>'}
   <p style="margin:12px 0 4px"><b>Gộp tay:</b> chọn 2 khách trở lên rồi bấm Gộp.</p><input type="search" id="gq" placeholder="Lọc theo mã OP hoặc tên khách…"><div id="glist" style="max-height:40vh;overflow:auto;margin-top:6px"></div><button class="pri" data-act="gmerge" style="width:100%;margin-top:8px">Gộp các khách đã chọn</button></details>`}
 function addNoFileDlg(){const mem=groupMembers(),gs=[...mem.keys()].filter(g=>!/^\(Không rõ/.test(g)).sort((a,b)=>CL(a).localeCompare(CL(b),'vi'));
   showDlg(`<h3>Thêm hàng không có file</h3><p class="mute">Dùng cho hàng cont cũ đang ở kho mà không có file Excel. Khi xuất cho khách này, tem quét không có trong file sẽ được tính vào số kiện này. Máy không kiểm được thùng có đúng khách hay không, nên nhìn tên trên tem.</p>
@@ -11507,7 +11521,7 @@ function addNoFileDlg(){const mem=groupMembers(),gs=[...mem.keys()].filter(g=>!/
     await regroup();closeDlg();render();toast(`Đã thêm ${q} kiện cho ${CL(GN.get(raw)||raw)} (cont ${k})`,4000)}}
 function gList(){const v=($('#gq').value||'').trim(),mem=groupMembers(),gs=[...mem.keys()].filter(g=>!/^\(Không rõ/.test(g)&&custHit(v,g,CL(g)+' '+mem.get(g).join(' '))).sort((a,b)=>CL(a).localeCompare(CL(b),'vi'));
   for(const g of[...gsel])if(!mem.has(g))gsel.delete(g);
-  $('#glist').innerHTML=gs.map(g=>{const l=mem.get(g),one=l.length===1;return`<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 2px;border-bottom:1px solid var(--line);font-size:13px"><input type="checkbox" data-gsel="${esc(g)}" ${gsel.has(g)?'checked':''} style="margin-top:3px"><span>${one?opHTML(l[0]):`<b>${esc(opsTxt(g)||'chưa có OP')}</b>`} · <b>${esc(one?(nameShow(l[0])||l[0]):CL(g).replace(/^[^·]*·\s*/,''))}</b>${one?'':` <span class="tg auto">${l.length} đơn</span>`}<br><span class="mute" style="font-size:11.5px">${esc([...new Set(l.map(ordCode).filter(Boolean))].join(' · '))}</span></span></label>`}).join('')||'<p class="mute">Không có khách nào.</p>'}
+  $('#glist').innerHTML=gs.map(g=>{const l=mem.get(g),one=l.length===1;return`<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 2px;border-bottom:1px solid var(--line);font-size:13px"><input type="checkbox" data-gsel="${esc(g)}" ${gsel.has(g)?'checked':''} style="margin-top:3px"><span>${one?opHTML(l[0]):`<b>${esc(opsTxt(g)||'chưa có OP')}</b>`} · <b>${esc(one?(nameShow(rawName(l[0]))||l[0]):CL(g).replace(/^[^·]*·\s*/,''))}</b>${one?'':` <span class="tg auto">${l.length} đơn</span>`}<br><span class="mute" style="font-size:11.5px">${esc([...new Set(l.map(ordCode).filter(Boolean))].join(' · '))}</span></span></label>`}).join('')||'<p class="mute">Không có khách nào.</p>'}
 let instEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(tab==='data')render()});
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!inClaude&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 function installCard(){if(inClaude)return'';const st=matchMedia('(display-mode: standalone)').matches;return fold('cai','Cài lên màn hình chính','',`${st?'<p class="mute">Đang chạy như ứng dụng đã cài. Mở được cả khi mất mạng.</p>':instEvt?'<p class="mute">Có biểu tượng như ứng dụng, mở được cả khi mất mạng.</p><button class="pri" data-act="install">Cài ứng dụng</button>':'<p class="mute">Trên Chrome: bấm ⋮ → "Thêm vào màn hình chính" (hoặc "Cài đặt ứng dụng"). Sau khi cài, mở được cả khi mất mạng.</p>'}`)}
@@ -11635,7 +11649,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     const cc=Object.assign({},S.kv.conts);delete cc[c];kvSet('conts',cc);kvSet('zconts',(S.kv.zconts||[]).filter(x=>x!==c));dirty();await regroup();closeDlg();cur=null;render();toast('Đã xóa cont '+c,3000);return}
   if(d.rcust){stopCam();rcust=d.rcust;rfil='all';rq='';render();scrollTo(0,0);return}
   if(d.rfil){rfil=d.rfil;rq='';const q=$('#rq');if(q)q.value='';rList();return}
-  if(d.zsave){const m=Object.assign({},S.kv.zmap);const n=parseInt($('#zn').value)||m[d.zsave].n;m[d.zsave]={n,color:$('#zc').value||m[d.zsave].color,nm:$('#znm').value.trim()||shortName(d.zsave)};kvSet('zmap',m);dirty();closeDlg();render();return}
+  if(d.zsave){const m=Object.assign({},S.kv.zmap);const n=parseInt($('#zn').value)||m[d.zsave].n;m[d.zsave]={n,color:$('#zc').value||m[d.zsave].color,nm:$('#znm').value.trim()||shortName(d.zsave)};if(m[d.zsave].nm!==shortName(d.zsave))m[d.zsave].u=1;kvSet('zmap',m);dirty();closeDlg();render();return}
   if(d.reassign){const b=S.boxes.get(d.reassign)||[...S.boxes.values()].find(x=>String(x.id)===d.reassign);if(b&&b.scan2){const code=b.scan2;b.scan2=null;b.auto=0;b.st='chua';b.rt=null;saveBox(b);addRunk(code,'',true);qMode=false;pendingCode=code;assignDlg(code,'');rerender()}return}
   if(d.rassignref){const r=d.rassignref;closeDlg();recvAssign(null,r);return}
   if(d.rassign){const c=d.rassign;closeDlg();recvAssign(c);return}
